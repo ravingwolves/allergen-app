@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Allergenen checker</title>
+<meta name="description" content="Controleer ingrediënten op je eigen lijst met allergenen: streepjescode scannen, foto van het etiket of zelf typen.">
+<meta name="theme-color" content="#1f6f5c">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f5f6f2,#111312);--card:light-dark(#ffffff,#1b1e1c);--ink:light-dark(#18201c,#eef1ee);--muted:light-dark(#5b645f,#a9b2ac);
+--line:light-dark(#e3e6e0,#2c312e);--soft:light-dark(#eef1ec,#232825);
+--brand:light-dark(#1f6f5c,#5cc3a5);--brandInk:light-dark(#ffffff,#0c1a15);--brandSoft:light-dark(#e2f1ec,#16302a);--focus:light-dark(#e8590c,#ffa94d);
+--ok:light-dark(#127a3c,#56d38a);--okBg:light-dark(#e6f6ec,#123222);
+--bad:light-dark(#b4232f,#ff7b84);--badBg:light-dark(#fdeaea,#3a1619);
+--warn:light-dark(#8a5300,#ffc35c);--warnBg:light-dark(#fff3d9,#33270f);
+--yel:light-dark(#f2b200,#f5c542);
+--shadow:0 1px 2px rgba(0,0,0,.05),0 4px 14px rgba(0,0,0,.05)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;overflow-x:clip}
+.band{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:760px;margin:0 auto}
+header{padding-block:22px 6px}
+h1{font-size:26px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
+h1 .logo{width:34px;height:34px;flex:none}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:5;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px))}
+nav.tabs a{flex:1 1 0;max-width:180px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 4px;border-radius:14px;color:var(--muted);text-decoration:none;font-size:13px;font-weight:600;min-height:52px;justify-content:center}
+nav.tabs a svg{width:24px;height:24px}
+nav.tabs a[aria-current=page]{color:var(--brand);background:var(--brandSoft)}
+main{padding-block:12px 110px}
+h2{font-size:22px;line-height:1.2;margin:0 0 10px;font-weight:700;letter-spacing:-.01em}
+p{margin:0 0 12px}
+.small{font-size:15px;color:var(--muted)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px;margin:6px 0 18px}
+.tile{display:flex;align-items:center;justify-content:flex-start;gap:14px;text-align:left;font:inherit;font-size:17px;font-weight:600;color:var(--ink);background:var(--card);border:1.5px solid transparent;border-radius:20px;padding:14px 16px;min-height:76px;cursor:pointer;box-shadow:var(--shadow)}
+.tile svg{flex:none;width:46px;height:46px;padding:10px;border-radius:14px;background:var(--brandSoft);color:var(--brand)}
+.tile[aria-pressed=true]{border-color:var(--brand);background:var(--brandSoft)}
+.tile[aria-pressed=true] svg{background:var(--brand);color:var(--brandInk)}
+button,.btn{font:inherit;font-weight:600;font-size:16px;min-height:48px;padding:10px 20px;border-radius:999px;border:1.5px solid var(--brand);background:var(--brand);color:var(--brandInk);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+button.alt,.btn.alt{background:transparent;color:var(--ink);border-color:var(--line)}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+select{font:inherit;font-size:16px;min-height:44px;padding:6px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+textarea,input[type=text],input[type=number]{font:inherit;font-size:17px;width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}
+textarea{min-height:150px;resize:vertical}
+label.lbl{display:block;font-weight:600;margin:0 0 6px}
+.panel{background:var(--card);border-radius:20px;padding:18px;margin:0 0 16px;box-shadow:var(--shadow)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+.filebtn{position:relative;overflow:hidden}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.status{font-size:17px;font-weight:600;margin-top:12px}
+.status:empty{display:none}
+.thumb{max-width:100%;max-height:220px;border-radius:14px;display:block;margin-top:12px}
+#uitslag{border-radius:22px;padding:20px;margin:0 0 16px;border:1.5px solid}
+#uitslag[hidden]{display:none}
+#uitslag.rood{background:var(--badBg);border-color:var(--bad)}
+#uitslag.groen{background:var(--okBg);border-color:var(--ok)}
+#uitslag.oranje{background:var(--warnBg);border-color:var(--warn)}
+.oordeel{font-size:30px;line-height:1.1;font-weight:700;margin:0 0 8px;display:flex;align-items:center;gap:12px;letter-spacing:-.01em}
+.rood .oordeel{color:var(--bad)}.groen .oordeel{color:var(--ok)}.oranje .oordeel{color:var(--warn)}
+.oordeel svg{flex:none;width:40px;height:40px}
+#uitslag ul{margin:8px 0 12px;padding-left:1.1em;font-size:17px}
+#uitslag li{margin-bottom:4px}
+#uitslag .klein{font-size:15px;color:var(--muted)}
+.product{font-size:18px;font-weight:700}
+.lijst{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.item{background:var(--card);border-radius:18px;padding:14px 16px;box-shadow:var(--shadow)}
+.panel .item{box-shadow:none;border:1.5px solid var(--line)}
+.item.uit{opacity:.6}
+.kop{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.kop .naam{font-size:18px;font-weight:700;flex:1 1 160px}
+.sw{display:flex;align-items:center;gap:10px;font-weight:600;cursor:pointer;min-height:44px;font-size:15px}
+.sw input{appearance:none;width:52px;height:30px;border-radius:15px;background:light-dark(#c9cec9,#3b423e);position:relative;cursor:pointer;margin:0;flex:none}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sw input:checked{background:var(--brand)}
+.sw input:checked::after{left:25px}
+.woorden{font-size:15px;color:var(--muted);margin:6px 0 0}
+.edit{display:grid;gap:10px;margin-top:10px}
+.edit textarea{min-height:90px;font-size:16px}
+.opgeslagen{font-weight:600;color:var(--ok);font-size:15px}
+.wijz{background:var(--card);color:var(--ink);border:2px solid var(--bad);border-radius:16px;padding:14px 16px;margin:0 0 14px}
+.wkop{font-size:20px;line-height:1.2;font-weight:700;margin:0 0 6px;color:var(--bad)}
+.wijz ul{font-size:17px!important}
+.bewaar{background:var(--card);border-radius:16px;padding:14px 16px;margin:10px 0 12px}
+.opnieuw{background:var(--brandSoft);border-radius:16px;padding:12px 16px;margin:0 0 12px;font-weight:600}
+.stip{flex:none;width:14px;height:14px;border-radius:50%}
+.stip.rood{background:var(--bad)}.stip.groen{background:var(--ok)}.stip.oranje{background:var(--warn)}
+.ster{color:var(--ok);font-weight:600;font-size:14px;background:var(--okBg);padding:2px 10px;border-radius:999px}
+.tekst{white-space:pre-wrap;font-size:15px;background:var(--soft);border-radius:12px;padding:12px;margin:6px 0}
+.ings{list-style:none;margin:6px 0;padding:0;display:grid;gap:2px}
+.ing{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;padding:6px 0;border-bottom:1px solid var(--line)}
+.ing .iw{font-size:16px;font-weight:600}
+.ing.uit .iw{text-decoration:line-through;opacity:.6}
+.ing select{font-size:15px;min-height:44px}
+details summary{font-weight:600;cursor:pointer;min-height:44px;display:flex;align-items:center}
+.dlg{border:1.5px solid var(--bad);border-radius:16px;padding:14px;margin-top:12px}
+h3{font-size:18px;margin:0 0 6px;font-weight:700}
+.profielen{display:flex;flex-wrap:wrap;gap:8px}
+.prof{display:inline-flex;align-items:center;gap:10px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:8px 14px;min-height:46px;cursor:pointer;font-weight:600;font-size:15px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.prof input{width:20px;height:20px;accent-color:var(--ink);margin:0}
+.prof.aan{border-color:var(--ink)}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 6px}
+.seg button{min-height:40px;padding:6px 14px;font-size:14px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.rijen{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:6px}
+.rij{border:1.5px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+.rij.open{border-color:var(--ink)}
+.rijknop{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:52px;cursor:pointer;color:var(--ink)}
+.rijknop:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+.rijknop svg{flex:none;width:26px;height:26px}
+.rn{flex:1 1 auto;font-weight:600;font-size:16px}
+.rp{font-size:13px;color:var(--muted);text-align:right;white-space:nowrap}
+.rs{display:none}
+.plus{flex:none;width:26px;height:26px;border-radius:50%;background:var(--brand);color:var(--brandInk);display:grid;place-items:center;font-weight:700}
+.kies{display:flex;flex-wrap:wrap;gap:8px;padding:4px 12px 12px}
+.kb{flex:1 1 90px;flex-direction:column;gap:4px;min-height:72px;padding:8px;border-radius:14px;background:var(--soft);color:var(--ink);border:1.5px solid transparent;font-size:13px}
+.kb svg{width:30px;height:30px}
+.kb.gekozen{border-color:var(--ink);background:var(--card)}
+.kweg{all:unset;cursor:pointer;font-size:14px;color:var(--muted);text-decoration:underline;padding:6px 2px;flex-basis:100%}
+.ingtekst{font-size:16px;line-height:1.9;margin:4px 0 12px}
+.ingtekst span{text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}
+.ingtekst .m-verm,.ingtekst .m-gev{color:var(--bad);font-weight:700;text-transform:uppercase;text-decoration-color:var(--bad);text-decoration-thickness:2px}
+.ingtekst .m-bep{color:var(--warn);font-weight:700;text-decoration-color:var(--yel);text-decoration-thickness:2px}
+.camvak{position:relative;margin-top:14px;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:4/3;max-height:60vh}
+.camvak video{width:100%;height:100%;object-fit:cover;display:block}
+.richtlijn{position:absolute;left:12%;right:12%;top:35%;bottom:35%;border:3px solid rgba(255,255,255,.85);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.25)}
+.camstop{position:absolute;right:10px;bottom:10px;background:var(--card)!important}
+.pfoto{flex:none;width:56px;height:56px;border-radius:12px;object-fit:cover;background:var(--soft)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <h1><svg class="logo" viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="var(--brand)"/><path d="M10 18l5 5 9-11" fill="none" stroke="var(--brandInk)" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>Allergenen checker</h1>
+  </div>
+</header>
+<nav class="tabs" aria-label="Menu">
+  <a href="#" id="navCheck"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M8 9v6M11 9v6M14 9v6M17 9v6"/></svg>Controleren</a>
+  <a href="#mijn-producten" id="navProd"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M5 8h14l-1 12H6zM9 8a3 3 0 016 0"/></svg>Producten</a>
+  <a href="#mijn-lijst" id="navLijst"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>Mijn lijst</a>
+</nav>
+
+<main class="band">
+<div class="wrap">
+
+<section id="viewCheck">
+  <h2>Hoe wil je controleren?</h2>
+  <div class="opnieuw" id="opnieuw" hidden></div>
+  <div class="tiles" role="group" aria-label="Manier van controleren">
+    <button class="tile" id="tScan" aria-pressed="false" data-p="pScan">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="10" width="56" height="44" rx="6" fill="none" stroke="currentColor" stroke-width="4"/><g fill="currentColor"><rect x="12" y="18" width="4" height="28"/><rect x="19" y="18" width="2" height="28"/><rect x="24" y="18" width="5" height="28"/><rect x="32" y="18" width="2" height="28"/><rect x="37" y="18" width="4" height="28"/><rect x="44" y="18" width="2" height="28"/><rect x="48" y="18" width="4" height="28"/></g></svg>
+      Streepjescode scannen
+    </button>
+    <button class="tile" id="tFoto" aria-pressed="false" data-p="pFoto">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M8 20h12l5-7h14l5 7h12v32H8z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><circle cx="32" cy="35" r="10" fill="none" stroke="currentColor" stroke-width="4"/></svg>
+      Foto van het etiket
+    </button>
+    <button class="tile" id="tZoek" aria-pressed="false" data-p="pZoek">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="27" cy="27" r="17" fill="none" stroke="currentColor" stroke-width="5"/><path d="M40 40l16 16" stroke="currentColor" stroke-width="6" stroke-linecap="round"/></svg>
+      Product zoeken op naam
+    </button>
+    <button class="tile" id="tTyp" aria-pressed="false" data-p="pTyp">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect x="4" y="16" width="56" height="34" rx="6" fill="none" stroke="currentColor" stroke-width="4"/><g fill="currentColor"><rect x="11" y="23" width="6" height="6"/><rect x="21" y="23" width="6" height="6"/><rect x="31" y="23" width="6" height="6"/><rect x="41" y="23" width="6" height="6"/><rect x="11" y="33" width="6" height="6"/><rect x="21" y="33" width="6" height="6"/><rect x="31" y="33" width="6" height="6"/><rect x="41" y="33" width="12" height="6"/><rect x="18" y="42" width="28" height="4"/></g></svg>
+      Ingrediënten typen
+    </button>
+  </div>
+
+  <div class="panel" id="pScan" hidden>
+    <p><b>Scan de streepjescode</b> (de zwarte streepjes met cijfers eronder).</p>
+    <div class="row">
+      <button id="bCamera">Camera openen</button>
+      <span class="btn alt filebtn">Of maak een foto
+        <input type="file" id="fScan" accept="image/*" capture="environment" aria-label="Foto van streepjescode maken">
+      </span>
+    </div>
+    <div id="camVak" class="camvak" hidden>
+      <video id="scanVideo" playsinline muted autoplay></video>
+      <div class="richtlijn" aria-hidden="true"></div>
+      <button class="alt camstop" id="bCamStop">Stoppen</button>
+    </div>
+    <p class="small" style="margin-top:16px">Of typ de cijfers onder de streepjes over:</p>
+    <div class="row" style="margin-top:0">
+      <input type="text" id="code" inputmode="numeric" autocomplete="off" placeholder="Bijvoorbeeld 8710400000000" style="flex:1 1 240px">
+      <button id="bCode">Opzoeken</button>
+    </div>
+    <img id="scanImg" class="thumb" alt="Je foto van de streepjescode" hidden>
+    <div class="status" id="sScan" role="status"></div>
+    <p class="small offbron" style="margin-top:12px"></p>
+  </div>
+
+  <div class="panel" id="pZoek" hidden>
+    <label class="lbl" for="zNaam">Zoek een product</label>
+    <div class="row" style="margin-top:0">
+      <input type="text" id="zNaam" placeholder="Bijvoorbeeld: hagelslag of Verkade" autocomplete="off" style="flex:1 1 220px">
+      <button id="bZoek">Zoeken</button>
+    </div>
+    <div class="seg" id="zLand" role="group" aria-label="Land"><button class="alt" data-l="nl" aria-pressed="true">Nederland</button><button class="alt" data-l="de" aria-pressed="false">Duitsland</button><button class="alt" data-l="world" aria-pressed="false">Alle landen</button></div>
+    <div class="seg" id="zFilter" role="group" aria-label="Filter"><button class="alt" data-f="alles" aria-pressed="true">Alles</button><button class="alt" data-f="past" aria-pressed="false">Past bij mij</button></div>
+    <div class="status" id="sZoek" role="status"></div>
+    <ul class="rijen" id="zLijst"></ul>
+    <p class="small offbron" style="margin-top:12px"></p>
+  </div>
+
+  <div class="panel" id="pFoto" hidden>
+    <p><b>Maak een foto van de ingrediëntenlijst</b> op de verpakking. Zorg voor goed licht en houd de telefoon stil.</p>
+    <div class="row">
+      <span class="btn filebtn">Foto maken
+        <input type="file" id="fFoto" accept="image/*" capture="environment" aria-label="Foto van etiket maken">
+      </span>
+    </div>
+    <img id="fotoImg" class="thumb" alt="Je foto van het etiket" hidden>
+    <div class="status" id="sFoto" role="status"></div>
+  </div>
+
+  <div id="uitslag" hidden aria-live="polite"></div>
+
+  <div class="panel" id="pTyp" hidden>
+    <label class="lbl" for="tekst">Ingrediënten</label>
+    <p class="small" id="tekstUitleg">Typ of plak hier de ingrediënten. Komma's zijn niet nodig.</p>
+    <textarea id="tekst" placeholder="Bijvoorbeeld: tarwebloem, suiker, koolzaadolie, magere melkpoeder. Kan sporen bevatten van noten."></textarea>
+    <div class="row"><button id="bCheck">Controleren</button><button class="alt" id="bLeeg">Leegmaken</button></div>
+  </div>
+</section>
+
+<section id="viewProd" hidden>
+  <h2>Mijn producten</h2>
+  <p>Hier staat alles wat je hebt gecontroleerd. Controleer je een product opnieuw, dan zie je meteen of de ingrediënten zijn veranderd.</p>
+  <div class="row" style="margin-top:0">
+    <input type="text" id="zoekProd" placeholder="Zoek een product" aria-label="Zoek een product" style="flex:1 1 240px">
+  </div>
+  <div class="seg" id="prodFilter" role="group" aria-label="Filter">
+    <button class="alt" data-f="alles" aria-pressed="true">Alles</button><button class="alt" data-f="past" aria-pressed="false">Past bij mij</button><button class="alt" data-f="niet" aria-pressed="false">Past niet</button><button class="alt" data-f="veilig" aria-pressed="false">Veilig gemarkeerd</button>
+  </div>
+  <ul class="lijst" id="prodLijst" style="margin-top:16px"></ul>
+  <div class="panel" id="prodLeeg" hidden><p style="margin:0"><b>Nog geen producten bewaard.</b> Controleer een product en druk daarna op <b>Bewaren</b>.</p></div>
+</section>
+
+<section id="viewLijst" hidden>
+  <h2>Mijn lijst</h2>
+  <p class="small" id="opslagInfo">Je lijst wordt op deze telefoon bewaard.</p>
+  <div class="panel wijz" id="importVak" hidden>
+    <p class="wkop" style="color:var(--ink)">Lijst overnemen?</p>
+    <p id="importTekst" style="margin:0"></p>
+    <div class="row"><button id="bImportJa">Ja, overnemen</button><button class="alt" id="bImportNee">Nee</button></div>
+  </div>
+  <div class="panel">
+    <h3>Mijn profielen</h3>
+    <p class="small">Vink aan wat voor jou geldt. Daarna kun je hieronder per ingrediënt kiezen.</p>
+    <div class="profielen" id="profielen"></div>
+  </div>
+  <div class="panel">
+    <h3>Ingrediënten</h3>
+    <p class="small">Tik op een ingrediënt om te kiezen: kan ik eten, beperken, vermijden of gevaarlijk.</p>
+    <input type="text" id="zoekIng" placeholder="Zoek of voeg een ingrediënt toe" aria-label="Zoek of voeg een ingrediënt toe" autocomplete="off">
+    <div class="seg" id="ingFilter" role="group" aria-label="Filter">
+      <button class="alt" data-f="alles" aria-pressed="true">Alles</button><button class="alt" data-f="verm" aria-pressed="false">Vermijden</button><button class="alt" data-f="bep" aria-pressed="false">Beperken</button><button class="alt" data-f="eten" aria-pressed="false">Kan ik eten</button>
+    </div>
+    <ul class="rijen" id="ingLijst"></ul>
+    <div class="status" id="sIng" role="status"></div>
+  </div>
+  <details class="panel">
+    <summary>Profielen beheren</summary>
+    <p class="small" style="margin-top:8px">Hier pas je de standaard per profiel aan, voeg je een eigen profiel toe of zet je de beginlijst terug.</p>
+    <ul class="lijst" id="lijst"></ul>
+    <div style="margin-top:20px">
+      <h3>Nieuw profiel</h3>
+      <label class="lbl" for="nNaam">Naam</label>
+      <input type="text" id="nNaam" placeholder="Bijvoorbeeld: Maïs">
+      <label class="lbl" for="nWoorden" style="margin-top:12px">Ingrediënten die eronder vallen (met komma's ertussen)</label>
+      <input type="text" id="nWoorden" placeholder="Bijvoorbeeld: maïs, maiszetmeel, polenta">
+      <label class="lbl" for="nErnst" style="margin-top:12px">Standaard</label>
+      <select id="nErnst"><option value="ernstig">Gevaarlijk</option><option value="matig" selected>Vermijden</option><option value="licht">Beperken</option></select>
+      <div class="row"><button id="bToevoegen">Toevoegen</button><span class="status" id="sNieuw" role="status"></span></div>
+    </div>
+    <div class="row" style="margin-top:20px"><button class="alt" id="bReset">Beginlijst terugzetten</button></div>
+    <div class="dlg" id="dReset" hidden>
+      <p><b>Weet je het zeker?</b> Je eigen aanpassingen gaan dan verloren.</p>
+      <div class="row"><button id="bResetJa" style="background:var(--bad);border-color:var(--bad)">Ja, terugzetten</button><button class="alt" id="bResetNee">Nee</button></div>
+    </div>
+    <div style="margin-top:20px">
+      <h3>Lijst naar een andere telefoon</h3>
+      <p class="small">Maak een link met je lijst. Open die link op de andere telefoon, dan neemt de app je lijst over.</p>
+      <div class="row" style="margin-top:0"><button class="alt" id="bDeel">Link met mijn lijst maken</button></div>
+      <h3 style="margin-top:20px">Reservekopie</h3>
+      <p class="small">Bewaar je lijst en je producten in een bestand, en zet ze later terug.</p>
+      <div class="row" style="margin-top:0"><button class="alt" id="bBackup">Reservekopie opslaan</button>
+        <span class="btn alt filebtn">Reservekopie terugzetten<input type="file" id="fBackup" accept="application/json,.json" aria-label="Reservekopie terugzetten"></span></div>
+      <span class="status" id="sBackup" role="status"></span>
+    </div>
+    <p class="small" style="margin-top:16px">Woorden met een = ervoor tellen alleen als los woord (zo telt "=ei" niet in "reis"). "Niet meetellen" zijn woorden die erop lijken maar veilig zijn, zoals nootmuskaat bij noten.</p>
+  </details>
+</section>
+
+</div>
+</main>
+
+<script src="zxing.min.js" defer></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='allergenen-lijst-v4',OUDKEY='allergenen-lijst-v3';
+
+/* Beginlijst: de 14 EU-allergenen (aan) + extra profielen (uit). w = zeker, t = twijfel, n = niet meetellen. Termen in het Nederlands, Duits en een paar Engelse. */
+const STANDAARD=[
+ {id:'gluten',ernst:'matig',naam:'Gluten (tarwe, rogge, gerst, spelt)',w:'tarwe, gluten, rogge, gerst, spelt, kamut, khorasan, =emmer, eenkoorn, triticale, griesmeel, bulgur, couscous, seitan, mout, durum, paneermeel, beschuit, weizen, roggen, gerste, dinkel, grünkern, einkorn, malz, paniermehl, grieß, =wheat, =barley, =rye',t:'',n:'glutenvrij, glutenvrije, boekweit, glutenfrei, glutenfreie, buchweizen'},
+ {id:'schaal',ernst:'matig',naam:'Garnalen en andere schaaldieren',w:'garnaal, garnalen, krab, kreeft, langoustine, scampi, schaaldier, gamba, =shrimp, =prawn, garnele, krebs, hummer, languste, =crustaceans',t:'surimi, viskruiden, zeevruchten, fruits de mer, meeresfrüchte',n:''},
+ {id:'ei',ernst:'matig',naam:'Ei',w:'=ei, eieren, eidooier, eigeel, eipoeder, heelei, kippenei, scharrelei, albumine, lysozym, eiproduct, eier, eigelb, eidotter, eiklar, vollei, hühnerei, eipulver, freilandei, bodenhaltungsei, =egg, =eggs',t:'eiwit, mayonaise, meringue, eiweiß, mayonnaise, baiser',n:'melkeiwit, sojaeiwit, erwteneiwit, tarwe eiwit, tarweeiwit, weieiwit, wei eiwit, aardappeleiwit, rijsteiwit, plantaardig eiwit, plantaardige eiwitten, rundereiwit, varkenseiwit, lactalbumine, milcheiweiß, molkeneiweiß, sojaeiweiß, weizeneiweiß, erbseneiweiß, kartoffeleiweiß, reiseiweiß, pflanzliches eiweiß, pflanzliche eiweiße'},
+ {id:'vis',ernst:'matig',naam:'Vis',w:'vis, zalm, tonijn, ansjovis, kabeljauw, haring, makreel, sardine, sardientjes, koolvis, pollak, forel, schol, tilapia, pangasius, heek, wijting, tong, paling, poon, zeebaars, dorade, pollock, visolie, vissaus, =fish, fisch, lachs, thunfisch, sardelle, kabeljau, hering, makrele, seelachs, forelle, scholle, aal, seehecht',t:'worcestersaus, worcestershire, omega 3, zeevruchten, meeresfrüchte',n:'inktvis, pijlinktvis, visueel, tintenfisch'},
+ {id:'pinda',ernst:'matig',naam:"Pinda's",w:'pinda, aardnoot, aardnoten, arachide, grondnoot, grondnoten, =peanut, =peanuts, erdnuss, erdnüsse',t:'',n:''},
+ {id:'soja',ernst:'matig',naam:'Soja',w:'soja, =soya, =soy, tofu, tempeh, edamame, =miso, tamari, ketjap, sojasaus',t:'lecithin, e322',n:'zonnebloemlecithine, zonnebloem lecithine, sonnenblumenlecithin, rapslecithin, sojaolie, soja olie, sojabonenolie, sojaboonolie, sojaöl, sojabohnenöl'},
+ {id:'melk',ernst:'matig',naam:'Melk (ook lactose)',w:'melk, lactose, =wei, weipoeder, weiproduct, weieiwit, room, boter, kaas, kwark, yoghurt, caseine, caseinaat, ghee, lactoserum, lactalbumine, lactoglobuline, zuivel, =whey, =milk, milch, laktose, molke, sahne, rahm, butter, käse, quark, joghurt, kasein, =cream, =cheese',t:'',n:'kokosmelk, amandelmelk, havermelk, sojamelk, rijstmelk, kokosroom, cacaoboter, pindakaas, pindaboter, notenboter, sheaboter, shea boter, melkzuur, kokosmilch, mandelmilch, hafermilch, sojamilch, reismilch, milchsäure, kakaobutter, erdnussbutter, sheabutter, kokosnussmilch'},
+ {id:'noten',ernst:'matig',naam:'Noten',w:'amandel, hazelnoot, hazelnoten, walnoot, walnoten, cashew, pecan, paranoot, paranoten, pistache, macadamia, queenslandnoot, noten, =noot, nootjes, marsepein, gianduja, =nuts, mandel, haselnuss, walnuss, pekannuss, paranuss, pistazie, marzipan, schalenfrüchte, =nuss, =nüsse',t:'praline, nougat, frangipane, krokant',n:'nootmuskaat, notenmuskaat, muskaatnoot, kokosnoot, kokosnoten, aardnoot, aardnoten, grondnoot, grondnoten, muskatnuss, kokosnuss, erdnuss, erdnüsse'},
+ {id:'selderij',ernst:'matig',naam:'Selderij',w:'selder, =celery, sellerie',t:'',n:''},
+ {id:'mosterd',ernst:'matig',naam:'Mosterd',w:'mosterd, =mustard, senf',t:'',n:''},
+ {id:'sesam',ernst:'matig',naam:'Sesam',w:'sesam, tahin, gomasio, =sesame',t:'halva, dukkah',n:''},
+ {id:'sulfiet',ernst:'matig',naam:'Sulfiet (zwaveldioxide)',w:'sulfiet, zwaveldioxide, sulfit, schwefeldioxid, e220, e221, e222, e223, e224, e225, e226, e227, e228',t:'',n:''},
+ {id:'lupine',ernst:'matig',naam:'Lupine',w:'lupin',t:'',n:''},
+ {id:'week',ernst:'matig',naam:'Weekdieren (mossel, inktvis)',w:'mossel, oester, inktvis, octopus, =slak, slakken, jakobsschelp, kokkel, calamari, weekdier, =squid, muschel, auster, tintenfisch, kalmar, sepia, schnecke, weichtier',t:'',n:''},
+ {id:'tuinbonen',ernst:'matig',aan:false,naam:'Tuinbonen',w:'tuinbonen, tuinboon, favabonen, favaboon, =fava, dicke bohnen, saubohne, ackerbohne, puffbohne, favabohne',t:'',n:''},
+ {id:'sperzie',ernst:'matig',aan:false,naam:'Sperziebonen',w:'sperzieboon, sperziebonen, prinsessenboon, prinsessenbonen, haricots verts, groene bonen, =boontjes, grüne bohnen, brechbohnen, prinzessbohnen, buschbohnen, schnittbohnen',t:'snijbonen, slabonen, kidneybonen, witte bonen, bruine bonen, zwarte bonen, pintobonen, kidneybohnen, weiße bohnen, schwarze bohnen',n:''},
+ {id:'fruit',ernst:'matig',aan:false,naam:'Fruit (niet tropisch)',w:'appel, peer, peren, kers, pruim, perzik, nectarine, abrikoos, aardbei, framboos, frambozen, braam, bramen, bosbes, blauwe bes, aalbes, bessen, cranberry, druif, druiven, rozijn, krent, sultana, vijg, kweepeer, apfel, birne, kirsche, pflaume, pfirsich, aprikose, erdbeere, himbeere, brombeere, heidelbeere, johannisbeere, weintraube, traube, rosine, sultanine, feige, quitte',t:'sinaasappel, citroen, limoen, mandarijn, grapefruit, kiwi, meloen, vruchtensap, vruchten, fruit, orange, zitrone, limette, mandarine, melone, fruchtsaft, früchte, obst',n:'appelzuur, citroenzuur, druivensuiker, kerst, waterkers, tuinkers, jeneverbes, peulvrucht, passievrucht, broodvrucht, kokos, apfelsäure, zitronensäure, traubenzucker, wacholderbeere, hülsenfrüchte, passionsfrucht'},
+ {id:'haver',ernst:'matig',aan:false,naam:'Haver (havermout)',w:'haver, =oats, =oat, hafer',t:'muesli, granola, müsli',n:''},
+ {id:'palm',ernst:'licht',aan:false,naam:'Palmolie en palmvet',w:'palmolie, palmvet, palmpit, palmkern, =palm, palmoleine, palmstearine, palmöl, palmfett',t:'plantaardige olie, plantaardige vet, plantaardig vet, margarine, pflanzliches öl, pflanzliche öle, pflanzliches fett, pflanzliche fette, pflanzenöl, pflanzenfett',n:'palmitaat, palmharten, palmitat'},
+ {id:'koolzaad',ernst:'licht',aan:false,naam:'Koolzaad- en raapzaadolie',w:'koolzaad, raapzaad, =canola, raapolie, rapeseed, =colza, raps, rübsen',t:'plantaardige olie, plantaardige vet, plantaardig vet, margarine, pflanzliches öl, pflanzliche öle, pflanzliches fett, pflanzliche fette, pflanzenöl, pflanzenfett',n:''},
+ {id:'sojaolie',ernst:'licht',aan:false,naam:'Soja-olie',w:'sojaolie, soja olie, sojabonenolie, sojaboonolie, =soybean oil, sojaöl, sojabohnenöl',t:'plantaardige olie, pflanzliches öl, pflanzliche öle, pflanzenöl',n:''}
+];
+const kopie=()=>STANDAARD.map(a=>({...a,per:{...(a.per||{})},aan:a.aan!==false,eigen:false}));
+const ERNST={ernstig:3,matig:2,licht:1};const ernstVan=a=>ERNST[a.ernst]?a.ernst:'matig';
+
+let lijst=kopie();
+/* Een lijst uit een oudere versie aanvullen met de nieuwe (Duitse) termen, zonder eigen keuzes te wijzigen */
+const ALIAS={'los-tuinbonen':'tuinbonen'};
+function aanvullen(l){
+  return l.map(a=>{
+    const std=STANDAARD.find(x=>x.id===(ALIAS[a.id]||a.id));if(!std)return a;
+    const b={...a};
+    for(const f of ['w','t','n']){
+      const heb=new Set(termen(b[f]).map(x=>norm(x).trim()));
+      const erbij=termen(std[f]).filter(x=>!heb.has(norm(x).trim()));
+      if(erbij.length)b[f]=[...termen(b[f]),...erbij].join(', ');
+    }
+    return b;
+  });
+}
+
+/* ---------- Vergelijken ---------- */
+const norm=s=>' '+String(s).toLowerCase().replace(/ß/g,'ss').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/\be[\s\-]?(\d{3})/g,'e$1').replace(/[^a-z0-9]+/g,' ').trim()+' ';
+const termen=s=>String(s||'').split(/[,;\n]/).map(x=>x.trim()).filter(Boolean);
+const SPOOR=/\b(kan|kunnen) (ook )?(sporen|resten)\b|\bsporen van\b|\bbevat mogelijk\b|\bkan ([a-z0-9]+ ){1,10}bevatten\b|\b(geproduceerd|bereid|verpakt|gemaakt) in een (bedrijf|omgeving|fabriek|ruimte)\b|\bmay contain\b|\bkann spuren\b|\bspuren von\b|\bkann ([a-z0-9]+ ){1,10}enthalten\b|\bkann in spuren\b|\bpeut contenir\b/;
+const geldig=v=>Array.isArray(v)&&v.length&&v.every(a=>a&&typeof a==='object'&&typeof a.naam==='string'&&typeof a.w==='string');
+try{
+  const s=localStorage.getItem(KEY);
+  if(s){const v=JSON.parse(s);if(geldig(v))lijst=v}
+  else{const o=localStorage.getItem(OUDKEY);if(o){const v=JSON.parse(o);if(geldig(v)){lijst=aanvullen(v);localStorage.setItem(KEY,JSON.stringify(lijst))}}}
+}catch(e){}
+
+function zoek(tekst,term){
+  const heel=term.startsWith('=');const t=norm(heel?term.slice(1):term).trim();
+  if(!t)return null;
+  const i=heel?tekst.indexOf(' '+t+' '):tekst.indexOf(t);
+  if(i<0)return null;
+  const p=heel?i+1:i;
+  const a=tekst.lastIndexOf(' ',p)+1, b=tekst.indexOf(' ',p+t.length);
+  return tekst.slice(a,b<0?undefined:b);
+}
+/* Duitse naam -> Nederlandse naam: een keuze voor het Nederlandse woord geldt dan ook voor het Duitse */
+const NL_VAN={kabeljau:'kabeljauw',lachs:'zalm',thunfisch:'tonijn',hering:'haring',makrele:'makreel',forelle:'forel',scholle:'schol',seelachs:'koolvis',sardelle:'ansjovis',aal:'paling',seehecht:'heek',garnele:'garnaal',hummer:'kreeft',muschel:'mossel',auster:'oester',tintenfisch:'inktvis',hafer:'haver',raps:'koolzaad',senf:'mosterd',sellerie:'selder',apfel:'appel',birne:'peer',kirsche:'kers',pflaume:'pruim',pfirsich:'perzik',aprikose:'abrikoos',erdbeere:'aardbei',himbeere:'framboos',brombeere:'braam',heidelbeere:'bosbes',johannisbeere:'aalbes',weintraube:'druif',traube:'druif',rosine:'rozijn',feige:'vijg',quitte:'kweepeer',orange:'sinaasappel',zitrone:'citroen',limette:'limoen',mandarine:'mandarijn',melone:'meloen',fruchtsaft:'vruchtensap','früchte':'vruchten','kidneybohnen':'kidneybonen','weiße bohnen':'witte bonen','schwarze bohnen':'zwarte bonen','grüne bohnen':'groene bonen',milch:'melk',laktose:'lactose',molke:'=wei',sahne:'room',butter:'boter','käse':'kaas',quark:'kwark',joghurt:'yoghurt',kasein:'caseine',weizen:'tarwe',roggen:'rogge',gerste:'gerst',dinkel:'spelt',malz:'mout',eier:'eieren',eigelb:'eigeel',erdnuss:'pinda',mandel:'amandel',haselnuss:'hazelnoot',walnuss:'walnoot',pistazie:'pistache',marzipan:'marsepein','palmöl':'palmolie',palmfett:'palmvet','sojaöl':'sojaolie'};
+const effErnst=(a,w,twijfel)=>{const p=a.per&&(a.per[w]||(NL_VAN[w]&&a.per[NL_VAN[w]]));return p||(twijfel?'twijfel':ernstVan(a))};
+function controleer(ruw){
+  const n=norm(ruw);
+  const m=n.match(SPOOR);
+  const hoofd=m?n.slice(0,m.index)+' ':n, spoor=m?' '+n.slice(m.index):'';
+  const rood=[],oranje=[];
+  for(const a of lijst){
+    if(!a.aan)continue;
+    const alle=[...termen(a.w).map(w=>({w,e:effErnst(a,w,false)})),...termen(a.t).map(w=>({w,e:effErnst(a,w,true)}))];
+    const weg=[...termen(a.n),...alle.filter(x=>x.e==='uit').map(x=>x.w.replace(/^=/,''))];
+    const schoon=s=>{for(const x of weg){const q=norm(x).trim();if(q)s=s.split(q).join(' '.repeat(q.length))}return s};
+    const h=schoon(hoofd),sp=schoon(spoor);
+    const zoekBeste=(t,lvls)=>{let best=null;for(const x of alle){if(!lvls.includes(x.e))continue;const r=zoek(t,x.w);if(r&&(!best||ERNST[x.e]>ERNST[best.e]))best={e:x.e,woord:r}}return best};
+    let hit=zoekBeste(h,['ernstig','matig','licht']);
+    if(hit){(hit.e==='licht'?oranje:rood).push({a,e:hit.e,woord:hit.woord,reden:hit.e==='licht'?'hier kun je licht last van krijgen':''});continue}
+    hit=zoekBeste(sp,['ernstig','matig','licht']);
+    if(hit){if(hit.e==='ernstig')rood.push({a,e:hit.e,woord:hit.woord,reden:'kan sporen bevatten, gevaarlijk voor jou'});else if(hit.e==='matig')oranje.push({a,e:hit.e,woord:hit.woord,reden:'kan sporen bevatten'});continue}
+    hit=zoekBeste(h,['twijfel'])||zoekBeste(sp,['twijfel']);
+    if(hit){const e=ernstVan(a);oranje.push({a,e,woord:hit.woord,reden:e==='ernstig'?'twijfel, eerst navragen!':'twijfel, vraag na'})}
+  }
+  const sort=x=>x.sort((p,q)=>ERNST[q.e]-ERNST[p.e]);
+  sort(rood);sort(oranje);
+  return {rood,oranje,aantal:lijst.filter(a=>a.aan).length,gevaar:rood.some(x=>x.e==='ernstig')};
+}
+
+/* ---------- Uitslag ---------- */
+const ICON={
+ rood:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="currentColor"/><path d="M16 16l16 16M32 16L16 32" stroke="var(--card)" stroke-width="5" stroke-linecap="round"/></svg>',
+ oranje:'<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4l21 38H3z" fill="currentColor" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><rect x="21.5" y="17" width="5" height="13" rx="2" fill="var(--card)"/><circle cx="24" cy="35.5" r="3" fill="var(--card)"/></svg>',
+ groen:'<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22" fill="currentColor"/><path d="M14 25l7 7 14-15" fill="none" stroke="var(--card)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+};
+let voorleesTekst='';
+function markeer(ruw){
+  const segs=String(ruw).slice(0,2500).split(/([,;()\[\]\.\n:]+)/);let inSp=false,out='';
+  segs.forEach((g,k)=>{
+    if(k%2||!g.trim()){out+=esc(g).replace(/\n/g,'<br>');return}
+    const sp=SPOOR.test(norm(g));if(sp)inSp=true;
+    const r=controleer(inSp&&!sp?'kan sporen bevatten van '+g:g);
+    const c=r.rood.length?(r.gevaar?'m-gev':'m-verm'):r.oranje.length?'m-bep':'m-ok';
+    const m=g.match(/^(\s*)(.*?)(\s*)$/s);out+=esc(m[1])+`<span class="${c}">${esc(m[2])}</span>`+esc(m[3]);
+  });
+  return out;
+}
+const ELABEL={ernstig:'gevaarlijk',matig:'vermijden',licht:'beperken'};
+const regel=x=>`<li>${x.e==='ernstig'?'<b>GEVAARLIJK:</b> ':''}<b>${esc(x.a.naam)}</b>${x.e!=='ernstig'?' ('+ELABEL[x.e]+')':''}, gevonden als “${esc(x.woord)}”${x.reden?'. '+esc(x.reden.charAt(0).toUpperCase()+x.reden.slice(1)):''}</li>`;
+function toon(ruw,bron,meta){
+  meta=meta||huidigMeta||{};
+  const u=$('uitslag');
+  if(!norm(ruw).trim()){u.hidden=true;return}
+  const r=controleer(ruw);
+  let kleur,kop,sub,items='';
+  if(r.rood.length){
+    kleur='rood';kop=r.gevaar?'Niet eten, gevaarlijk!':'Niet eten';sub='Dit staat erin:';
+    items=r.rood.map(regel).join('')+r.oranje.map(regel).join('');
+  }else if(r.oranje.length){
+    const alleenLicht=r.oranje.every(x=>x.e==='licht'&&!x.reden.startsWith('twijfel'));
+    kleur='oranje';kop=alleenLicht?'Liever niet':'Let op';sub=alleenLicht?'Hier kun je licht last van krijgen:':'Misschien een probleem:';
+    items=r.oranje.map(regel).join('');
+  }else{
+    kleur='groen';kop='Geen allergenen gevonden';sub='Niets van jouw lijst gevonden in deze ingrediënten.';
+  }
+  const bronTxt={foto:'De tekst is automatisch van je foto gelezen en kan foutjes bevatten. Klopt de tekst hieronder niet? Pas hem aan en druk opnieuw op Controleren.',off:'De ingrediënten komen uit Open Food Facts en kunnen verouderd zijn. Kijk bij twijfel op de verpakking.',typ:''}[bron]||'';
+  u.className=kleur;
+  u.innerHTML=`<p class="oordeel">${ICON[kleur]}<span>${esc(kop)}</span></p><p style="font-size:18px;margin:0">${esc(sub)}</p>${items?`<ul>${items}</ul>`:''}
+   <p style="margin:6px 0 0;font-weight:700">Ingrediënten</p><p class="ingtekst">${markeer(ruw)}</p>
+   ${productDeel(ruw,bron,meta)}
+   <p class="klein">Gecontroleerd op ${r.aantal} allergenen van jouw lijst.${bronTxt?' '+esc(bronTxt):''} Twijfel je? Lees dan toch zelf het etiket na.</p>
+   <div class="row"><button id="bVoorlees" hidden>Voorlezen</button><button id="bOpnieuw">Nieuw product</button></div>`;
+  u.hidden=false;
+  voorleesTekst=voorleesExtra+kop+'. '+(r.rood.length?'Dit staat erin: '+r.rood.map(x=>x.a.naam).join(', ')+'. ':'')+(r.oranje.length?(r.rood.length?'Ook: ':'')+r.oranje.map(x=>x.a.naam+', '+x.reden).join('. ')+'.':'');
+  $('bOpnieuw').onclick=nieuw;
+  const bb=$('bBewaar');if(bb)bb.onclick=()=>{const n=$('pNaam').value.trim();if(!n){$('pNaam').focus();return}bewaarNieuw(n,ruw,bron,meta);$('bewaarVak').innerHTML='<b>Bewaard in Mijn producten.</b> Controleer je dit later opnieuw, dan zie je of er iets veranderd is.'};
+  zetVoorlees();
+  u.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
+}
+function zetVoorlees(){
+  const b=$('bVoorlees');if(!b||!('speechSynthesis' in window))return;
+  b.hidden=false;
+  b.onclick=()=>{
+    const ss=speechSynthesis;ss.cancel();
+    const u=new SpeechSynthesisUtterance(voorleesTekst);u.lang='nl-NL';u.rate=.95;
+    const v=ss.getVoices().find(x=>/^nl/i.test(x.lang));if(v)u.voice=v;
+    ss.speak(u);
+  };
+}
+function nieuw(){
+  gekozen=null;huidigMeta={};$('opnieuw').hidden=true;
+  $('uitslag').hidden=true;$('tekst').value='';$('code').value='';
+  for(const i of ['scanImg','fotoImg'])$(i).hidden=true;
+  for(const i of ['sScan','sFoto'])$(i).textContent='';
+  kies(null);window.scrollTo(0,0);
+}
+
+/* ---------- Tegels ---------- */
+function kies(p){
+  if(p!=='pScan')stopCamera();
+  for(const t of document.querySelectorAll('.tile')){const on=t.dataset.p===p;t.setAttribute('aria-pressed',on);$(t.dataset.p).hidden=!on}
+  if(p==='pTyp'){$('tekstUitleg').textContent="Typ of plak hier de ingrediënten. Komma's zijn niet nodig.";$('tekst').focus()}
+}
+const losLaten=()=>{if($('opnieuw').hidden){gekozen=null;huidigMeta={}}};
+for(const t of document.querySelectorAll('.tile'))t.onclick=()=>{losLaten();$('uitslag').hidden=true;kies(t.dataset.p)};
+$('bCheck').onclick=()=>toon($('tekst').value,$('tekst').dataset.bron||'typ');
+let huidigMeta={};
+$('tekst').oninput=()=>{$('tekst').dataset.bron='typ'};
+$('bLeeg').onclick=()=>{$('tekst').value='';huidigMeta={};$('uitslag').hidden=true;$('tekst').focus()};
+
+function zetTekst(t,bron,uitleg,meta){
+  huidigMeta=meta||{};
+  $('tekst').value=t;$('tekst').dataset.bron=bron;
+  $('pTyp').hidden=false;$('tekstUitleg').textContent=uitleg;
+}
+
+/* ---------- Foto's ---------- */
+async function verklein(file,max=1600){
+  try{
+    const bm=await createImageBitmap(file);
+    const s=Math.min(1,max/Math.max(bm.width,bm.height));
+    const c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);
+    c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(b=>r(b||file),'image/jpeg',.88));
+  }catch(e){return file}
+}
+function toonFoto(img,blob){img.src=URL.createObjectURL(blob);img.hidden=false}
+async function mini(blob){try{const b=await verklein(blob,240);return await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(String(fr.result));fr.onerror=()=>r('');fr.readAsDataURL(b)})}catch(e){return ''}}
+const fotoOk=f=>typeof f==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(f)&&f.length<60000;
+/* ---------- Etiket lezen met Tesseract (in de browser) ---------- */
+const TESS='https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';
+let ocrWerker=null,ocrMeld=()=>{};
+function laadScript(src){return new Promise((ok,nee)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=nee;document.head.append(s)})}
+async function werker(){
+  if(ocrWerker)return ocrWerker;
+  ocrWerker=(async()=>{
+    if(!window.Tesseract)await laadScript(TESS);
+    return Tesseract.createWorker(['nld','deu'],1,{logger:m=>ocrMeld(m)});
+  })();
+  try{return await ocrWerker}catch(e){ocrWerker=null;throw e}
+}
+async function voorbereid(file){
+  /* groter, grijs en wat meer contrast: dat leest beter */
+  const bm=await createImageBitmap(file);
+  const s=Math.min(2.5,2200/Math.max(bm.width,bm.height));
+  const c=document.createElement('canvas');c.width=Math.round(bm.width*s);c.height=Math.round(bm.height*s);
+  const x=c.getContext('2d');x.drawImage(bm,0,0,c.width,c.height);
+  const d=x.getImageData(0,0,c.width,c.height),p=d.data;
+  for(let i=0;i<p.length;i+=4){let g=.299*p[i]+.587*p[i+1]+.114*p[i+2];g=Math.max(0,Math.min(255,(g-128)*1.35+128));p[i]=p[i+1]=p[i+2]=g}
+  x.putImageData(d,0,0);return c;
+}
+function ingDeel(t){
+  t=String(t).replace(/-\n(?=[a-zäöüß])/g,'').replace(/[ \t]*\n[ \t]*/g,' ').replace(/\s{2,}/g,' ').trim();
+  const m=t.match(/(ingredi[eë]nten|ingrediënten|zutaten|ingredients|ingr[eé]dients)\s*[:;.]?/i);
+  if(!m)return t;
+  let deel=t.slice(m.index);
+  const eind=deel.slice(20).search(/\b(voedingswaarde|gemiddelde voedingswaarde|n[aä]hrwert|durchschnittliche n|nutrition|ten minste houdbaar|tenminste houdbaar|mindestens haltbar|bewaren|k[uü]hl und trocken|na openen)/i);
+  if(eind>=0)deel=deel.slice(0,eind+20);
+  return deel.trim();
+}
+$('fFoto').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;losLaten();
+  const st=$('sFoto');$('uitslag').hidden=true;
+  toonFoto($('fotoImg'),await verklein(f));
+  st.textContent='Even geduld, het etiket wordt gelezen…';
+  ocrMeld=m=>{
+    if(m.status==='recognizing text')st.textContent='Etiket lezen… '+Math.round(m.progress*100)+'%';
+    else if(/load|download|initializ/i.test(m.status||''))st.textContent='Leesprogramma laden (de eerste keer duurt dit wat langer)…';
+  };
+  try{
+    const w=await werker();
+    const {data}=await w.recognize(await voorbereid(f));
+    const ruw=String(data.text||'').trim();
+    if(ruw.replace(/[^a-zäöüß]/gi,'').length<15){st.textContent='Er was weinig tekst te lezen. Probeer een nieuwe foto: dichterbij, recht van voren en met goed licht.';return}
+    const deel=ingDeel(ruw);
+    st.textContent=data.confidence<60?'Etiket gelezen, maar niet alles was goed leesbaar. Kijk de tekst hieronder even na.':'Etiket gelezen. Kijk de tekst hieronder even na.';
+    zetTekst(deel,'foto','Dit is de tekst die van je foto is gelezen. Klopt er iets niet? Pas het aan en druk op Controleren.',{foto:await mini(f)});
+    toon($('tekst').value,'foto');
+  }catch(err){st.textContent='Het lezen is niet gelukt. Controleer of je internet hebt, probeer het nog eens of typ de ingrediënten.'}
+};
+
+/* ---------- Streepjescode ---------- */
+const FORMATEN=['ean_13','ean_8','upc_a','upc_e'];
+async function detector(){
+  if(!('BarcodeDetector' in window))return null;
+  try{const fm=await BarcodeDetector.getSupportedFormats();const ok=FORMATEN.filter(x=>fm.includes(x));return ok.length?new BarcodeDetector({formats:ok}):null}catch(e){return null}
+}
+function zxLezer(){
+  const h=new Map();h.set(ZXing.DecodeHintType.TRY_HARDER,true);
+  h.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E]);
+  return new ZXing.BrowserMultiFormatReader(h);
+}
+async function leesCode(blob){
+  try{const d=await detector();if(d){const r=await d.detect(await createImageBitmap(blob));if(r[0])return r[0].rawValue}}catch(e){}
+  try{if(window.ZXing){const url=URL.createObjectURL(blob);try{const r=await zxLezer().decodeFromImageUrl(url);if(r)return r.getText()}finally{URL.revokeObjectURL(url)}}}catch(e){}
+  return '';
+}
+/* Live camera */
+let cam={stream:null,timer:0,zx:null};
+function stopCamera(){
+  clearTimeout(cam.timer);
+  if(cam.zx){try{cam.zx.reset()}catch(e){}}
+  if(cam.stream)cam.stream.getTracks().forEach(t=>t.stop());
+  const v=$('scanVideo');v.srcObject=null;$('camVak').hidden=true;$('bCamera').hidden=false;
+  cam={stream:null,timer:0,zx:null};
+}
+function gevonden(c){
+  stopCamera();
+  if(navigator.vibrate)navigator.vibrate(80);
+  $('code').value=c;zoekProduct(c);
+}
+async function startCamera(){
+  losLaten();const st=$('sScan');$('uitslag').hidden=true;$('scanImg').hidden=true;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){st.textContent='De camera is hier niet te gebruiken. Maak een foto van de streepjescode of typ de cijfers over.';return}
+  const v=$('scanVideo');$('camVak').hidden=false;$('bCamera').hidden=true;
+  st.textContent='Richt de camera op de streepjescode en houd de telefoon stil.';
+  const vid={facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}};
+  try{
+    const d=await detector();
+    if(d){
+      cam.stream=await navigator.mediaDevices.getUserMedia({video:vid,audio:false});
+      v.srcObject=cam.stream;await v.play();
+      const ronde=async()=>{
+        if(!cam.stream)return;
+        try{if(v.readyState>=2){const r=await d.detect(v);if(r[0]&&/^\d{8,14}$/.test(r[0].rawValue)){gevonden(r[0].rawValue);return}}}catch(e){}
+        cam.timer=setTimeout(ronde,200);
+      };
+      ronde();
+    }else if(window.ZXing){
+      cam.zx=zxLezer();
+      await cam.zx.decodeFromConstraints({video:vid,audio:false},v,(r)=>{if(r&&cam.zx){const c=r.getText();if(/^\d{8,14}$/.test(c))gevonden(c)}});
+      cam.stream=v.srcObject;
+    }else{stopCamera();st.textContent='Streepjescodes lezen werkt nog niet. Probeer het zo opnieuw of typ de cijfers over.'}
+  }catch(err){
+    stopCamera();
+    st.textContent=err&&err.name==='NotAllowedError'?'Je hebt de camera niet toegestaan. Sta de camera toe in de instellingen van je browser, of maak een foto van de streepjescode.':'De camera kon niet worden gestart. Maak een foto van de streepjescode of typ de cijfers over.';
+  }
+}
+$('bCamera').onclick=startCamera;
+$('bCamStop').onclick=()=>{stopCamera();$('sScan').textContent=''};
+$('fScan').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;losLaten();stopCamera();
+  const st=$('sScan');$('uitslag').hidden=true;
+  const blob=await verklein(f,2000);toonFoto($('scanImg'),blob);
+  st.textContent='Streepjescode lezen…';
+  const c=await leesCode(blob);
+  if(!c){st.textContent='De streepjescode was niet te lezen. Probeer een scherpere foto, of typ de cijfers hierboven over.';return}
+  $('code').value=c;zoekProduct(c);
+};
+$('bCode').onclick=()=>{losLaten();stopCamera();const c=$('code').value.replace(/\D/g,'');if(c.length<8){$('sScan').textContent='Typ alle cijfers onder de streepjes, meestal 13.';return}zoekProduct(c)};
+$('code').onkeydown=e=>{if(e.key==='Enter')$('bCode').click()};
+
+/* ---------- Open Food Facts (live) ---------- */
+const OFF_VELDEN='code,product_name,product_name_nl,product_name_de,brands,quantity,ingredients_text,ingredients_text_nl,ingredients_text_de,ingredients_text_en,traces_tags,allergens_tags,last_modified_t';
+const TR={'milk':'melk','soybeans':'soja','nuts':'noten','peanuts':'pinda','gluten':'gluten','eggs':'ei','fish':'vis','crustaceans':'schaaldieren','molluscs':'weekdieren','celery':'selderij','mustard':'mosterd','sesame-seeds':'sesam','sesame seeds':'sesam','lupin':'lupine','sulphur-dioxide-and-sulphites':'sulfiet','sulphur dioxide and sulphites':'sulfiet'};
+const tagNL=t=>{const k=String(t).replace(/^[a-z]{2}:/,'').trim();return TR[k.toLowerCase()]||k.replace(/-/g,' ')};
+/* Zet een product van Open Food Facts om naar: [code, naam, merk, ingrediënten, sporen, gewijzigd, hoeveelheid, allergenen, taal] */
+function offRec(p){
+  const ing=[['nl',p.ingredients_text_nl],['de',p.ingredients_text_de],['',p.ingredients_text],['en',p.ingredients_text_en]].find(x=>x[1]&&String(x[1]).trim())||['',''];
+  return [String(p.code||''),String(p.product_name_nl||p.product_name_de||p.product_name||'').trim(),String(p.brands||'').split(',')[0].trim(),String(ing[1]).trim(),(p.traces_tags||[]).map(tagNL).join(', '),+p.last_modified_t||0,String(p.quantity||'').trim(),(p.allergens_tags||[]).map(tagNL).join(', '),ing[0]];
+}
+function offTekst(rec){
+  let t=rec[3];
+  /* Staan de ingrediënten niet in het Nederlands of Duits, dan helpt de allergenenlijst van Open Food Facts */
+  if(rec[8]!=='nl'&&rec[8]!=='de'&&rec[7])t+='\n\nAllergenen volgens Open Food Facts: '+rec[7]+'.';
+  if(rec[4])t+='\n\nKan sporen bevatten van: '+rec[4]+'.';
+  return t;
+}
+function offNaam(rec){return [rec[2],rec[1]].filter(Boolean).join(' ')+(rec[6]?' ('+rec[6]+')':'')}
+const offCache={};
+async function offHaal(c){
+  if(offCache[c]!==undefined)return offCache[c];
+  const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(c)}.json?fields=${OFF_VELDEN}`);
+  if(r.status===404){offCache[c]=null;return null}
+  if(!r.ok)throw new Error('off '+r.status);
+  const d=await r.json();
+  const rec=d&&d.status===1&&d.product?offRec({code:c,...d.product}):null;
+  offCache[c]=rec;return rec;
+}
+async function offZoek(c){
+  c=String(c).replace(/\D/g,'');if(!c)return null;
+  const varianten=[...new Set([c,c.length===12?'0'+c:'',c.replace(/^0+(?=\d{8})/,'')])].filter(Boolean);
+  let fout=null;
+  for(const v of varianten){try{const rec=await offHaal(v);if(rec)return rec}catch(e){fout=e}}
+  if(fout)throw fout;
+  return null;
+}
+for(const e of document.querySelectorAll('.offbron')){e.textContent='Productgegevens: Open Food Facts, een open database waar iedereen aan bijdraagt (ODbL). ';const a=document.createElement('a');a.href='https://world.openfoodfacts.org';a.textContent='openfoodfacts.org';a.target='_blank';a.rel='noopener';e.append(a)}
+function offToon(rec,st){
+  const oud=rec[5]&&(Date.now()/1000-rec[5]>2*365*864e2);
+  st.innerHTML=`<span class="product">Gevonden: ${esc(offNaam(rec)||'product')}</span><br><span class="small">Uit Open Food Facts, ingevoerd door gebruikers${rec[5]?', laatst bijgewerkt op '+esc(datum(rec[5]*1000)):''}.${oud?' <b>Deze gegevens zijn ouder dan twee jaar.</b>':''} Is dit niet je product, of twijfel je? Maak dan een foto van het etiket.</span>`;
+  zetTekst(offTekst(rec),'off','Deze ingrediënten komen uit Open Food Facts. Klopt er iets niet? Pas het aan en druk op Controleren.',{code:rec[0],naam:offNaam(rec)});
+  toon($('tekst').value,'off');
+}
+let zoekLand='nl';
+async function zoekNaam(){
+  const q=$('zNaam').value.trim(),st=$('sZoek');
+  if(norm(q).trim().length<2){st.textContent='Typ minstens twee letters.';return}
+  st.textContent='Zoeken bij Open Food Facts…';$('zLijst').innerHTML='';
+  let ps;
+  try{
+    const r=await fetch(`https://${zoekLand}.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=40&fields=${OFF_VELDEN}`);
+    if(r.status===429)throw new Error('druk');
+    if(!r.ok)throw new Error('off');
+    ps=(await r.json()).products||[];
+  }catch(e){st.textContent=e.message==='druk'?'Er is net veel gezocht. Wacht een minuut en probeer het opnieuw.':'Zoeken lukt nu niet. Heb je internet? Probeer het zo nog eens, of scan de streepjescode.';return}
+  const recs=ps.map(offRec).filter(r=>r[3]);
+  if(!recs.length){st.textContent='Niets gevonden met ingrediënten erbij. Probeer een ander woord, of scan de streepjescode.';return}
+  for(const r of recs)offCache[r[0]]=r;
+  zoekResultaten=recs.map(rec=>{const r=controleer(offTekst(rec));return {rec,o:r.rood.length?(r.gevaar?'ernstig':'matig'):r.oranje.length?'licht':'uit',r}});
+  renderZoek();
+}
+let zoekResultaten=[],zoekF='alles';
+function renderZoek(){
+  const rs=zoekResultaten.filter(x=>zoekF==='alles'||x.o==='uit');
+  $('sZoek').textContent=rs.length?rs.length+' producten'+(zoekResultaten.length>=40?' (de eerste 40)':'')+'. Tik op een product voor de uitslag.':'Geen passende producten gevonden.';
+  $('zLijst').innerHTML=rs.map(x=>`<li class="rij"><button class="rijknop" data-k="${zoekResultaten.indexOf(x)}">${ICO[x.o]}<span class="rn">${esc(x.rec[1]||'Onbekend product')}<br><span class="small">${esc(x.rec[2]||'')}${x.rec[6]?' · '+esc(x.rec[6]):''}</span></span><span class="rp">${x.o==='uit'?'Past bij mij':x.o==='licht'?'Let op':'Past niet'}</span></button></li>`).join('');
+}
+$('bZoek').onclick=zoekNaam;
+$('zNaam').onkeydown=e=>{if(e.key==='Enter')zoekNaam()};
+$('zFilter').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;zoekF=b.dataset.f;for(const x of $('zFilter').children)x.setAttribute('aria-pressed',x===b);renderZoek()});
+$('zLand').addEventListener('click',e=>{const b=e.target.closest('[data-l]');if(!b)return;zoekLand=b.dataset.l;for(const x of $('zLand').children)x.setAttribute('aria-pressed',x===b);if($('zNaam').value.trim())zoekNaam()});
+$('zLijst').addEventListener('click',e=>{const b=e.target.closest('.rijknop');if(!b)return;const x=zoekResultaten[+b.dataset.k];if(!x)return;losLaten();offToon(x.rec,$('sZoek'))});
+
+async function zoekProduct(c){
+  const st=$('sScan');$('uitslag').hidden=true;
+  const off=`https://world.openfoodfacts.org/product/${encodeURIComponent(c)}`;
+  const bek=producten['ean-'+c];
+  st.textContent=bek?`Je hebt dit eerder gecontroleerd: ${bek.naam}. Even kijken of er iets veranderd is…`:'Product opzoeken…';
+  let rec;
+  try{rec=await offZoek(c)}catch(e){st.innerHTML=`Opzoeken lukt nu niet. Heb je internet? Probeer het zo nog eens, of maak een foto van het etiket.`;return}
+  if(rec&&rec[3]){offToon(rec,st);return}
+  st.innerHTML=rec?`<span class="product">Gevonden: ${esc(offNaam(rec)||'product')}</span><br>Maar de ingrediënten staan er niet bij. Maak een foto van het etiket.`
+    :`Code ${esc(c)} staat niet in Open Food Facts. Maak een foto van het etiket, of typ de ingrediënten over. <a href="${esc(off)}" target="_blank" rel="noopener">Bekijk op Open Food Facts</a>`;
+}
+
+/* ---------- Mijn lijst ---------- */
+const openItems=new Set();
+const KEUZE={ernstig:'Gevaarlijk',matig:'Vermijden',licht:'Beperken',uit:'Kan ik eten'};
+const kaal=w=>w.replace(/^=/,'');
+function ingRij(a,w,twijfel){
+  const p=(a.per||{})[w]||'';
+  const std=twijfel?'Navragen':'Standaard ('+NAAM[ernstVan(a)].toLowerCase()+')';
+  return `<li class="ing${p==='uit'?' uit':''}"><span class="iw">${esc(kaal(w))}</span>
+   <select data-act="per" data-w="${esc(w)}" data-tw="${twijfel?1:0}" aria-label="${esc(kaal(w))}: hoe erg">
+    <option value="" ${p?'':'selected'}>${std}</option>${Object.entries(KEUZE).map(([k,v])=>`<option value="${k}" ${p===k?'selected':''}>${v}</option>`).join('')}<option value="weg">Weghalen</option>
+   </select></li>`;
+}
+const NAAM={ernstig:'Gevaarlijk',matig:'Vermijden',licht:'Beperken',uit:'Kan ik eten',twijfel:'Navragen'};
+const ernstSel=(a,id)=>`<select id="${id}" data-act="ernst">${['ernstig','matig','licht'].map(v=>`<option value="${v}" ${ernstVan(a)===v?'selected':''}>${NAAM[v]}</option>`).join('')}</select>`;
+const ICO={
+ uit:'<svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="var(--ok)"/><path d="M8.5 14.5l3.6 3.6 7.4-8" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ licht:'<svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="var(--yel)"/><path d="M8 14h12" stroke="#3b2a00" stroke-width="2.8" stroke-linecap="round"/></svg>',
+ twijfel:'<svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11.5" fill="none" stroke="var(--yel)" stroke-width="3"/><text x="14" y="19" text-anchor="middle" font-size="14" font-weight="700" fill="currentColor" font-family="system-ui,sans-serif">?</text></svg>',
+ matig:'<svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="var(--bad)"/><path d="M9.5 9.5l9 9M18.5 9.5l-9 9" stroke="#fff" stroke-width="2.8" stroke-linecap="round"/></svg>',
+ ernstig:'<svg viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="13" fill="var(--bad)"/><path d="M14 7.5v8.5" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><circle cx="14" cy="20.5" r="1.9" fill="#fff"/></svg>'};
+function renderCats(){
+  const idx=lijst.map((a,i)=>({a,i}));
+  $('lijst').innerHTML=idx.filter(x=>!x.a.los).map(({a,i})=>{const open=openItems.has(a.id),ws=termen(a.w),ts=termen(a.t),per=a.per||{};
+   const uitN=[...ws,...ts].filter(w=>per[w]==='uit').length;
+   return `<li class="item${a.aan?'':' uit'}" data-i="${i}">
+   <div class="kop"><span class="naam">${esc(a.naam)}</span>
+    <label class="sw"><input type="checkbox" id="aan-${esc(a.id)}" ${a.aan?'checked':''} data-act="aan"><span>${a.aan?'Aan':'Uit'}</span></label></div>
+   <div class="row" style="margin-top:6px"><label class="lbl" for="e-${esc(a.id)}" style="margin:0">Hoe erg:</label>${ernstSel(a,'e-'+a.id)}</div>
+   <p class="woorden">${esc(ws.slice(0,8).map(kaal).join(', '))}${ws.length>8?' en nog '+(ws.length-8):''}${uitN?` <b>(${uitN} uitgezet)</b>`:''}</p>
+   <div class="row" style="margin-top:8px"><button class="alt" data-act="open" aria-expanded="${open}">${open?'Inklappen':'Per ingrediënt instellen'}</button></div>
+   <div class="edit" ${open?'':'hidden'}>
+    <p class="small" style="margin:0">Kies per ingrediënt hoe erg het is. Kan je er wel tegen? Kies dan <b>Uit</b>.</p>
+    <ul class="ings">${ws.map(w=>ingRij(a,w,false)).join('')}${ts.map(w=>ingRij(a,w,true)).join('')}</ul>
+    <div class="row" style="margin-top:4px"><input type="text" id="add-${esc(a.id)}" placeholder="Iets toevoegen aan ${esc(a.naam.split(' (')[0])}" style="flex:1 1 220px"><button data-act="add">Toevoegen</button></div>
+    <details><summary>Meer instellingen</summary>
+     <div class="edit">
+      <label class="lbl" for="nm-${esc(a.id)}">Naam van de categorie</label><input type="text" id="nm-${esc(a.id)}" data-f="naam" value="${esc(a.naam)}">
+      <label class="lbl" for="w-${esc(a.id)}">Ingrediënten (met komma's ertussen)</label><textarea id="w-${esc(a.id)}" data-f="w">${esc(a.w)}</textarea>
+      <label class="lbl" for="t-${esc(a.id)}">Twijfel</label><textarea id="t-${esc(a.id)}" data-f="t">${esc(a.t||'')}</textarea>
+      <label class="lbl" for="n-${esc(a.id)}">Niet meetellen</label><textarea id="n-${esc(a.id)}" data-f="n">${esc(a.n||'')}</textarea>
+      <div class="row" style="margin-top:0"><button data-act="bewaar">Bewaren</button><button class="alt" data-act="weg">Categorie verwijderen</button></div>
+      <div class="dlg" hidden><p><b>${esc(a.naam)} verwijderen?</b> Je kunt hem ook gewoon uitzetten.</p><div class="row"><button data-act="wegJa" style="background:var(--bad);border-color:var(--bad)">Ja, verwijderen</button><button class="alt" data-act="wegNee">Nee</button></div></div>
+     </div>
+    </details>
+    <span class="opgeslagen" role="status" data-st></span>
+   </div></li>`}).join('');
+}
+let openRij=null,ingF='alles';
+function renderLijst(){renderProfielen();renderIng();renderCats()}
+function renderProfielen(){
+  $('profielen').innerHTML=lijst.map((a,i)=>a.los?'':`<label class="prof${a.aan?' aan':''}"><input type="checkbox" data-i="${i}" ${a.aan?'checked':''}><span>${esc(a.naam)}</span></label>`).join('');
+}
+$('profielen').addEventListener('change',e=>{const i=+e.target.dataset.i;if(isNaN(i))return;lijst[i].aan=e.target.checked;bewaar();renderLijst()});
+function rijen(){
+  const out=[];
+  lijst.forEach((a,i)=>{if(!a.aan&&!a.los)return;
+    for(const w of termen(a.w))out.push({a,i,w,tw:false,e:a.aan?effErnst(a,w,false):'uit'});
+    for(const w of termen(a.t))out.push({a,i,w,tw:true,e:effErnst(a,w,true)});
+  });
+  return out.sort((x,y)=>kaal(x.w).localeCompare(kaal(y.w),'nl'));
+}
+function renderIng(){
+  const q=norm($('zoekIng').value).trim();
+  let rs=rijen();
+  if(q)rs=rs.filter(x=>norm(kaal(x.w)).includes(q));
+  const F={alles:()=>true,verm:x=>x.e==='ernstig'||x.e==='matig',bep:x=>x.e==='licht'||x.e==='twijfel',eten:x=>x.e==='uit'}[ingF];
+  rs=rs.filter(F);
+  const exact=q&&rijen().some(x=>norm(kaal(x.w)).trim()===q);
+  const keuzes=x=>['uit','licht','matig','ernstig'].concat(x.tw?['twijfel']:[]);
+  let html=rs.map(x=>{const k=x.a.id+'|'+x.w,open=openRij===k;return `<li class="rij${open?' open':''}">
+    <button class="rijknop" data-k="${esc(k)}" aria-expanded="${open}">${ICO[x.e]}<span class="rn">${esc(kaal(x.w))}</span><span class="rp">${esc(x.a.los?'Eigen':x.a.naam.split(' (')[0])}</span><span class="rs">${NAAM[x.e]}</span></button>
+    ${open?`<div class="kies" role="group" aria-label="${esc(kaal(x.w))}">${keuzes(x).map(v=>`<button class="kb${x.e===v?' gekozen':''}" data-i="${x.i}" data-w="${esc(x.w)}" data-tw="${x.tw?1:0}" data-v="${v}" aria-pressed="${x.e===v}">${ICO[v]}<span>${NAAM[v]}</span></button>`).join('')}
+      <button class="kweg" data-i="${x.i}" data-w="${esc(x.w)}" data-tw="${x.tw?1:0}">Weghalen uit mijn lijst</button></div>`:''}</li>`}).join('');
+  if(q&&!exact)html+=`<li class="rij"><button class="rijknop nieuw" id="bNieuwIng"><span class="plus" aria-hidden="true">+</span><span class="rn">“${esc($('zoekIng').value.trim())}” toevoegen</span></button></li>`;
+  if(!html)html='<li class="small" style="padding:12px 0">Niets gevonden.</li>';
+  $('ingLijst').innerHTML=html;
+}
+$('zoekIng').oninput=()=>{openRij=null;renderIng()};
+$('ingFilter').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;ingF=b.dataset.f;for(const x of $('ingFilter').children)x.setAttribute('aria-pressed',x===b);renderIng()});
+$('ingLijst').addEventListener('click',e=>{
+  const nb=e.target.closest('#bNieuwIng');
+  if(nb){const naam=$('zoekIng').value.trim();const id='los-'+Date.now();
+    lijst.unshift({id,los:true,ernst:'matig',naam:naam[0].toUpperCase()+naam.slice(1),w:naam.toLowerCase(),t:'',n:'',per:{},aan:true,eigen:true});
+    openRij=id+'|'+naam.toLowerCase();bewaar();renderIng();$('sIng').textContent=naam+' toegevoegd als vermijden. Kies hierboven iets anders als dat nodig is.';return}
+  const rk=e.target.closest('.rijknop');
+  if(rk){openRij=openRij===rk.dataset.k?null:rk.dataset.k;renderIng();const f=document.querySelector('#ingLijst .kb.gekozen');if(f)f.focus();return}
+  const kb=e.target.closest('.kb');
+  if(kb){const a=lijst[+kb.dataset.i],w=kb.dataset.w,v=kb.dataset.v,tw=kb.dataset.tw==='1';
+    a.per={...(a.per||{})};const std=tw?'twijfel':ernstVan(a);
+    if(v===std)delete a.per[w];else a.per[w]=v;
+    if(a.los&&v!=='uit')a.aan=true;
+    openRij=null;bewaar();renderIng();renderCats();$('sIng').textContent=kaal(w)+': '+NAAM[v].toLowerCase()+'.';return}
+  const kw=e.target.closest('.kweg');
+  if(kw){const i=+kw.dataset.i,a=lijst[i],w=kw.dataset.w,f=kw.dataset.tw==='1'?'t':'w';
+    a[f]=termen(a[f]).filter(x=>x!==w).join(', ');if(a.per)delete a.per[w];
+    if(a.los&&!termen(a.w).length&&!termen(a.t).length)lijst.splice(i,1);
+    openRij=null;bewaar();renderLijst();$('sIng').textContent=kaal(w)+' weggehaald.'}
+});
+const meld=(i,t)=>{const st=document.querySelector(`.item[data-i="${i}"] [data-st]`);if(st)st.textContent=t};
+$('lijst').addEventListener('change',e=>{
+  const act=e.target.dataset.act;if(act!=='ernst'&&act!=='per')return;
+  const i=+e.target.closest('.item').dataset.i,a=lijst[i];
+  if(act==='ernst'){a.ernst=e.target.value;bewaar();renderLijst();return}
+  const w=e.target.dataset.w,v=e.target.value,f=e.target.dataset.tw==='1'?'t':'w';
+  a.per={...(a.per||{})};
+  if(v==='weg'){a[f]=termen(a[f]).filter(x=>x!==w).join(', ');delete a.per[w]}
+  else if(v)a.per[w]=v;else delete a.per[w];
+  bewaar();renderLijst();
+  meld(i,v==='weg'?kaal(w)+' weggehaald.':v==='uit'?kaal(w)+' staat uit.':kaal(w)+': '+(v?KEUZE[v].toLowerCase():'zoals de categorie')+'.');
+});
+$('lijst').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id&&e.target.id.startsWith('add-')){e.preventDefault();e.target.nextElementSibling.click()}});
+$('lijst').addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const li=b.closest('.item'),i=+li.dataset.i,a=lijst[i],act=b.dataset.act;
+  if(act==='ernst'||act==='per')return;
+  if(act==='aan'){a.aan=b.checked;li.classList.toggle('uit',!a.aan);b.nextElementSibling.textContent=a.aan?'Aan':'Uit';bewaar()}
+  if(act==='open'){if(openItems.has(a.id))openItems.delete(a.id);else openItems.add(a.id);renderLijst();if(openItems.has(a.id))$('add-'+a.id).focus()}
+  if(act==='add'){
+    const inp=$('add-'+a.id),nieuw=termen(inp.value);if(!nieuw.length){inp.focus();return}
+    const bestaand=new Set(termen(a.w).map(x=>norm(x.replace(/^=/,'')).trim()));
+    const erbij=nieuw.filter(x=>!bestaand.has(norm(x).trim()));
+    a.w=[...termen(a.w),...erbij].join(', ');a.aan=true;bewaar();renderLijst();
+    meld(i,erbij.length?erbij.join(', ')+' toegevoegd.':'Stond er al in.');$('add-'+a.id).focus();
+  }
+  if(act==='bewaar'){for(const t of li.querySelectorAll('details [data-f]'))a[t.dataset.f]=t.value.trim()||a[t.dataset.f];bewaar();renderLijst();meld(i,'Bewaard.')}
+  if(act==='weg')li.querySelector('.dlg').hidden=false;
+  if(act==='wegNee')li.querySelector('.dlg').hidden=true;
+  if(act==='wegJa'){lijst.splice(i,1);renderLijst();bewaar()}
+});
+$('bToevoegen').onclick=()=>{
+  const naam=$('nNaam').value.trim(),w=$('nWoorden').value.trim();
+  if(!naam){$('sNieuw').textContent='Vul eerst een naam in.';return}
+  lijst.push({id:'eigen-'+Date.now(),ernst:$('nErnst').value,naam,w:w||naam.toLowerCase(),t:'',n:'',aan:true,eigen:true});
+  $('nNaam').value='';$('nWoorden').value='';renderLijst();bewaar();$('sNieuw').textContent=naam+' is toegevoegd.';
+};
+$('bReset').onclick=()=>{$('dReset').hidden=false};
+$('bResetNee').onclick=()=>{$('dReset').hidden=true};
+$('bResetJa').onclick=()=>{lijst=kopie();renderLijst();bewaar();$('dReset').hidden=true};
+
+function bewaar(){
+  try{localStorage.setItem(KEY,JSON.stringify(lijst))}catch(e){$('opslagInfo').textContent='Let op: je lijst kon niet worden bewaard. Staat privé-surfen aan?'}
+}
+
+/* ---------- Mijn producten ---------- */
+const PKEY='allergenen-producten-v1';
+let producten={},gekozen=null,prodF='alles';
+try{const s=localStorage.getItem(PKEY);if(s){const v=JSON.parse(s);if(v&&typeof v==='object')producten=v}}catch(e){}
+const slug=n=>norm(n).trim().replace(/ /g,'-').slice(0,60);
+const datum=t=>new Date(t).toLocaleDateString('nl-NL',{day:'numeric',month:'long',year:'numeric'});
+const KWARTIER=15*60*1000;
+function delen(t){return [...new Set(String(t||'').split(/[,;:()\[\]\.\n•*]+/).map(x=>norm(x).replace(/\b\d+( \d+)?\b/g,' ').replace(/\s+/g,' ').trim()).filter(x=>x.length>1&&!/^(ingredienten|ingrediente|ingredients|zutaten|vetgedrukt)$/.test(x)))]}
+function verschil(oud,nieuw){const a=new Set(delen(oud)),b=new Set(delen(nieuw));return {erbij:[...b].filter(x=>!a.has(x)),eraf:[...a].filter(x=>!b.has(x))}}
+function vind(meta){
+  if(gekozen&&producten[gekozen])return producten[gekozen];
+  if(meta.code&&producten['ean-'+meta.code])return producten['ean-'+meta.code];
+  if(meta.naam&&producten['p-'+slug(meta.naam)])return producten['p-'+slug(meta.naam)];
+  return null;
+}
+function opslaanProd(p){
+  producten[p.id]=p;
+  try{localStorage.setItem(PKEY,JSON.stringify(producten))}catch(e){}
+}
+function bewaarNieuw(naam,ruw,bron,meta){
+  const id=meta.code?'ean-'+meta.code:'p-'+slug(naam);
+  const nu=Date.now(),oud=producten[id];
+  const foto=fotoOk(meta.foto)?meta.foto:'';
+  const p=oud?{...oud,naam,foto:foto||oud.foto||'',laatst:nu,versies:[...oud.versies,{datum:nu,tekst:ruw}].slice(-6)}:{id,naam,code:meta.code||'',foto,bron,veilig:false,eerst:nu,laatst:nu,versies:[{datum:nu,tekst:ruw}]};
+  opslaanProd(p);gekozen=id;
+}
+function productDeel(ruw,bron,meta){
+  const p=vind(meta);
+  if(!p){
+    return `<div class="bewaar" id="bewaarVak"><label class="lbl" for="pNaam">Bewaren in Mijn producten?</label>
+     <p class="klein" style="margin:0 0 8px">Dan kun je later zien of de ingrediënten veranderd zijn.</p>
+     <div class="row" style="margin-top:0"><input type="text" id="pNaam" value="${esc(meta.naam||'')}" placeholder="Naam van het product" style="flex:1 1 220px"><button id="bBewaar">Bewaren</button></div></div>`;
+  }
+  const nu=Date.now(),vs=p.versies.slice(),recent=nu-p.laatst<KWARTIER;
+  let basis=recent?vs[vs.length-2]:vs[vs.length-1];
+  if(recent)vs.pop();
+  let html;
+  const v=basis?verschil(basis.tekst,ruw):{erbij:[],eraf:[]};
+  const veranderd=v.erbij.length||v.eraf.length;
+  if(basis&&veranderd){
+    vs.push({datum:recent?p.versies[p.versies.length-1].datum:nu,tekst:ruw});
+    html=`<div class="wijz" role="alert"><p class="wkop">Let op: de ingrediënten zijn veranderd!</p>
+     <p style="margin:0">${esc(p.naam)}, vergeleken met ${esc(datum(basis.datum))}:</p><ul>
+     ${v.erbij.map(x=>`<li><b>Nieuw:</b> ${esc(x)}</li>`).join('')}${v.eraf.map(x=>`<li>Niet meer: ${esc(x)}</li>`).join('')}</ul>
+     <p style="font-size:15px;margin:0">Een klein verschil kan ook komen doordat de tekst anders is gelezen. Kijk bij twijfel op de verpakking.</p></div>`;
+    voorleesExtra='Let op, de ingrediënten van '+p.naam+' zijn veranderd. ';
+  }else{
+    if(!basis)vs.push({datum:nu,tekst:ruw});
+    html=`<p style="font-size:17px;margin:0 0 12px"><b>${esc(p.naam)}</b>: ${basis?'zelfde ingrediënten als op '+esc(datum(basis.datum))+'.':'bewaard in Mijn producten.'}</p>`;
+    voorleesExtra='';
+  }
+  opslaanProd({...p,code:p.code||meta.code||'',foto:fotoOk(meta.foto)?meta.foto:(p.foto||''),laatst:nu,versies:vs.slice(-6)});
+  gekozen=p.id;
+  return html;
+}
+let voorleesExtra='';
+function oordeelVan(p){const r=controleer(p.versies[p.versies.length-1].tekst);return r.rood.length?'rood':r.oranje.length?'oranje':'groen'}
+function renderProd(){
+  const q=norm($('zoekProd').value).trim();
+  const lijstP=Object.values(producten).filter(p=>p&&p.versies&&p.versies.length&&(!q||norm(p.naam).includes(q))&&({alles:1,past:oordeelVan(p)==='groen',niet:oordeelVan(p)!=='groen',veilig:p.veilig})[prodF]).sort((a,b)=>b.laatst-a.laatst);
+  $('prodLeeg').hidden=Object.keys(producten).length>0;
+  const woord={rood:'Niet eten',oranje:'Let op',groen:'Geen allergenen gevonden'};
+  $('prodLijst').innerHTML=lijstP.map(p=>{const o=oordeelVan(p),n=p.versies.length;return `<li class="item" data-id="${esc(p.id)}">
+   <div class="kop">${fotoOk(p.foto)?`<img class="pfoto" src="${p.foto}" alt="">`:''}<span class="stip ${o}" aria-hidden="true"></span><span class="naam">${esc(p.naam)}</span>${p.veilig?'<span class="ster">Veilig voor mij</span>':''}</div>
+   <p class="woorden" style="font-size:16px;color:var(--ink)"><b>${woord[o]}</b>. Laatst gecontroleerd op ${esc(datum(p.laatst))}.${n>1?` <b>Veranderd op ${esc(datum(p.versies[n-1].datum))}.</b>`:''}</p>
+   <div class="row" style="margin-top:8px"><button data-act="opnieuw">Opnieuw controleren</button><button class="alt" data-act="open" aria-expanded="false">Details</button></div>
+   <div class="edit" hidden>
+    <p style="margin:0"><b>Ingrediënten nu:</b></p><div class="tekst">${esc(p.versies[n-1].tekst)}</div>
+    ${n>1?`<p style="margin:0"><b>Wijzigingen:</b></p><ul style="margin:0;font-size:15px">${p.versies.slice(1).map((v,i)=>{const d=verschil(p.versies[i].tekst,v.tekst);return `<li>${esc(datum(v.datum))}: ${d.erbij.length?'nieuw '+esc(d.erbij.join(', ')):''}${d.erbij.length&&d.eraf.length?'; ':''}${d.eraf.length?'niet meer '+esc(d.eraf.join(', ')):''}</li>`}).join('')}</ul>`:''}
+    <div class="row" style="margin-top:0"><button class="alt" data-act="veilig">${p.veilig?'Niet meer als veilig markeren':'Markeer als veilig voor mij'}</button><button class="alt" data-act="weg">Verwijderen</button></div>
+    <div class="dlg" hidden><p><b>${esc(p.naam)} verwijderen?</b></p><div class="row"><button data-act="wegJa" style="background:var(--bad);border-color:var(--bad)">Ja, verwijderen</button><button class="alt" data-act="wegNee">Nee</button></div></div>
+   </div></li>`}).join('');
+}
+$('zoekProd').oninput=renderProd;
+$('prodFilter').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(!b)return;prodF=b.dataset.f;for(const x of $('prodFilter').children)x.setAttribute('aria-pressed',x===b);renderProd()});
+$('prodLijst').addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]');if(!b)return;
+  const li=b.closest('.item'),p=producten[li.dataset.id];if(!p)return;
+  const act=b.dataset.act;
+  if(act==='open'){const ed=li.querySelector('.edit');ed.hidden=!ed.hidden;b.setAttribute('aria-expanded',!ed.hidden)}
+  if(act==='veilig'){opslaanProd({...p,veilig:!p.veilig});renderProd()}
+  if(act==='weg')li.querySelector('.dlg').hidden=false;
+  if(act==='wegNee')li.querySelector('.dlg').hidden=true;
+  if(act==='wegJa'){delete producten[p.id];try{localStorage.setItem(PKEY,JSON.stringify(producten))}catch(e){}renderProd()}
+  if(act==='opnieuw'){
+    nieuw();gekozen=p.id;huidigMeta={code:p.code||'',naam:p.naam};
+    $('opnieuw').textContent='Je controleert opnieuw: '+p.naam+'. Maak bij voorkeur een foto van het etiket.';$('opnieuw').hidden=false;
+    location.hash='';route();if(p.code)$('code').value=p.code;
+  }
+});
+
+/* ---------- Schermen ---------- */
+function route(){
+  const h=location.hash==='#mijn-lijst'?'Lijst':location.hash==='#mijn-producten'?'Prod':'Check';
+  if(h!=='Check')stopCamera();
+  for(const v of ['Check','Prod','Lijst']){$('view'+v).hidden=v!==h;const a=$('nav'+v);if(v===h)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')}
+  if(h==='Lijst')renderLijst();
+  if(h==='Prod')renderProd();
+}
+addEventListener('hashchange',route);
+$('navCheck').onclick=e=>{e.preventDefault();history.replaceState(null,'',location.pathname+location.search);route()};
+route();renderLijst();
+
+/* ---------- Lijst delen, reservekopie en overnemen ---------- */
+const b64u={
+  naar:str=>{const b=new TextEncoder().encode(str);let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},
+  van:t=>{const s=atob(t.replace(/-/g,'+').replace(/_/g,'/'));return new TextDecoder().decode(Uint8Array.from(s,c=>c.charCodeAt(0)))}
+};
+let teImporteren=null;
+function vraagImport(data,bron){
+  const l=data&&data.lijst;if(!geldig(l)){alert('Deze lijst kon niet worden gelezen.');return}
+  teImporteren=data;
+  const n=l.filter(a=>a.aan!==false).length,p=data.producten?Object.keys(data.producten).length:0;
+  $('importTekst').textContent=`${bron} bevat een lijst met ${n} actieve onderdelen${p?' en '+p+' bewaarde producten':''}. Je huidige lijst wordt dan vervangen.`;
+  $('importVak').hidden=false;
+  history.replaceState(null,'',location.pathname+location.search+'#mijn-lijst');route();
+  $('importVak').scrollIntoView({block:'center'});
+}
+$('bImportJa').onclick=()=>{
+  const d=teImporteren;if(!d)return;
+  lijst=aanvullen(d.lijst.map(a=>({...a,per:{...(a.per||{})}})));bewaar();
+  if(d.producten&&typeof d.producten==='object'){producten={...producten,...d.producten};try{localStorage.setItem(PKEY,JSON.stringify(producten))}catch(e){}}
+  teImporteren=null;$('importVak').hidden=true;renderLijst();$('opslagInfo').textContent='Je lijst is overgenomen en op deze telefoon bewaard.';
+};
+$('bImportNee').onclick=()=>{teImporteren=null;$('importVak').hidden=true};
+$('bDeel').onclick=async()=>{
+  const url=location.origin+location.pathname+'#importeer='+b64u.naar(JSON.stringify({v:1,lijst}));
+  try{if(navigator.share){await navigator.share({title:'Mijn allergenenlijst',url});$('sBackup').textContent='Link gedeeld.';return}}catch(e){if(e&&e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(url);$('sBackup').textContent='Link gekopieerd. Plak hem in een bericht aan jezelf en open hem op de andere telefoon.'}catch(e){prompt('Kopieer deze link:',url)}
+};
+$('bBackup').onclick=()=>{
+  const blob=new Blob([JSON.stringify({v:1,datum:new Date().toISOString(),lijst,producten})],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='allergenen-reservekopie-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  $('sBackup').textContent='Reservekopie opgeslagen bij je downloads.';
+};
+$('fBackup').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{vraagImport(JSON.parse(await f.text()),'Deze reservekopie')}catch(err){$('sBackup').textContent='Dit bestand kon niet worden gelezen.'}
+};
+function checkImport(){
+  if(!location.hash.startsWith('#importeer='))return;
+  try{vraagImport(JSON.parse(b64u.van(location.hash.slice(11))),'Deze link')}catch(e){history.replaceState(null,'',location.pathname+location.search);route();alert('Deze link kon niet worden gelezen.')}
+}
+addEventListener('hashchange',checkImport);checkImport();
+
+/* Vraag de browser om de gegevens niet zomaar op te ruimen, en laat de app ook zonder internet openen */
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>

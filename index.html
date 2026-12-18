@@ -61,7 +61,10 @@ label.lbl{display:block;font-weight:600;margin:0 0 6px}
 .status{font-size:17px;font-weight:600;margin-top:12px}
 .status:empty{display:none}
 .thumb{max-width:100%;max-height:220px;border-radius:14px;display:block;margin-top:12px}
-#uitslag{border-radius:22px;padding:20px;margin:0 0 16px;border:1.5px solid}
+#uitslag{position:relative;border-radius:22px;padding:20px;margin:0 0 16px;border:1.5px solid}
+.sluit{position:absolute;top:10px;right:10px;width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
+.sluit svg{width:22px;height:22px}
+.oordeel{padding-right:48px}
 #uitslag[hidden]{display:none}
 #uitslag.rood{background:var(--badBg);border-color:var(--bad)}
 #uitslag.groen{background:var(--okBg);border-color:var(--ok)}
@@ -440,14 +443,14 @@ function toon(ruw,bron,meta){
   }
   const bronTxt={foto:'De tekst is automatisch van je foto gelezen en kan foutjes bevatten. Klopt de tekst hieronder niet? Pas hem aan en druk opnieuw op Controleren.',off:'De ingrediënten komen uit Open Food Facts en kunnen verouderd zijn. Kijk bij twijfel op de verpakking.',typ:''}[bron]||'';
   u.className=kleur;
-  u.innerHTML=`<p class="oordeel">${ICON[kleur]}<span>${esc(kop)}</span></p><p style="font-size:18px;margin:0">${esc(sub)}</p>${items?`<ul>${items}</ul>`:''}
+  u.innerHTML=`<button class="sluit" id="bSluit" aria-label="Uitslag sluiten" title="Sluiten"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg></button><p class="oordeel">${ICON[kleur]}<span>${esc(kop)}</span></p><p style="font-size:18px;margin:0">${esc(sub)}</p>${items?`<ul>${items}</ul>`:''}
    <p style="margin:6px 0 0;font-weight:700">Ingrediënten</p><p class="ingtekst">${markeer(ruw)}</p>
    ${productDeel(ruw,bron,meta)}
    <p class="klein">Gecontroleerd op ${r.aantal} allergenen van jouw lijst.${bronTxt?' '+esc(bronTxt):''} Twijfel je? Lees dan toch zelf het etiket na.</p>
    <div class="row"><button id="bVoorlees" hidden>Voorlezen</button><button id="bOpnieuw">Nieuw product</button></div>`;
   u.hidden=false;
   voorleesTekst=voorleesExtra+kop+'. '+(r.rood.length?'Dit staat erin: '+r.rood.map(x=>x.a.naam).join(', ')+'. ':'')+(r.oranje.length?(r.rood.length?'Ook: ':'')+r.oranje.map(x=>x.a.naam+', '+x.reden).join('. ')+'.':'');
-  $('bOpnieuw').onclick=nieuw;
+  $('bOpnieuw').onclick=nieuw;$('bSluit').onclick=sluitUitslag;
   const bb=$('bBewaar');if(bb)bb.onclick=()=>{const n=$('pNaam').value.trim();if(!n){$('pNaam').focus();return}bewaarNieuw(n,ruw,bron,meta);$('bewaarVak').innerHTML='<b>Bewaard in Mijn producten.</b> Controleer je dit later opnieuw, dan zie je of er iets veranderd is.'};
   zetVoorlees();
   u.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
@@ -461,6 +464,17 @@ function zetVoorlees(){
     const v=ss.getVoices().find(x=>/^nl/i.test(x.lang));if(v)u.voice=v;
     ss.speak(u);
   };
+}
+function sluitUitslag(){
+  /* Uitslag weg, maar de gekozen manier van controleren blijft open: zo kun je meteen iets anders scannen */
+  gekozen=null;huidigMeta={};$('opnieuw').hidden=true;$('uitslag').hidden=true;
+  for(const i of ['scanImg','fotoImg'])$(i).hidden=true;
+  for(const i of ['sScan','sFoto'])$(i).textContent='';
+  $('code').value='';
+  const open=document.querySelector('.tile[aria-pressed=true]');
+  if(open&&open.dataset.p!=='pTyp'){$('pTyp').hidden=true;$('tekst').value=''}
+  const doel=open?$(open.dataset.p):null;
+  if(doel)doel.scrollIntoView({block:'start'});else window.scrollTo(0,0);
 }
 function nieuw(){
   gekozen=null;huidigMeta={};$('opnieuw').hidden=true;
@@ -556,28 +570,53 @@ $('fFoto').onchange=async e=>{
 
 /* ---------- Streepjescode ---------- */
 const FORMATEN=['ean_13','ean_8','upc_a','upc_e'];
-async function detector(){
-  if(!('BarcodeDetector' in window))return null;
-  try{const fm=await BarcodeDetector.getSupportedFormats();const ok=FORMATEN.filter(x=>fm.includes(x));return ok.length?new BarcodeDetector({formats:ok}):null}catch(e){return null}
+let detPromise=null;
+function detector(){
+  if(!detPromise)detPromise=(async()=>{
+    if(!('BarcodeDetector' in window))return null;
+    try{const fm=await BarcodeDetector.getSupportedFormats();const ok=FORMATEN.filter(x=>fm.includes(x));return ok.length?new BarcodeDetector({formats:ok}):null}catch(e){return null}
+  })();
+  return detPromise;
 }
-function zxLezer(){
+let zxR=null;
+function zxReader(){
+  if(zxR||!window.ZXing)return zxR;
   const h=new Map();h.set(ZXing.DecodeHintType.TRY_HARDER,true);
   h.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E]);
-  return new ZXing.BrowserMultiFormatReader(h);
+  zxR=new ZXing.MultiFormatReader();zxR.setHints(h);return zxR;
+}
+const goedeCode=c=>/^\d{8,14}$/.test(String(c||''));
+/* Lees een streepjescode uit een stuk van een beeld (video, foto of canvas) */
+const werkdoek=document.createElement('canvas');
+function zxUit(bron,sx,sy,sw,sh,breed,draai){
+  const r=zxReader();if(!r)return '';
+  const s=breed/sw,w=Math.round(sw*s),h=Math.round(sh*s);
+  const c=werkdoek;c.width=draai?h:w;c.height=draai?w:h;
+  const x=c.getContext('2d',{willReadFrequently:true});
+  x.save();if(draai){x.translate(h,0);x.rotate(Math.PI/2)}
+  x.drawImage(bron,sx,sy,sw,sh,0,0,w,h);x.restore();
+  try{const res=r.decode(new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(new ZXing.HTMLCanvasElementLuminanceSource(c))));const t=res.getText();return goedeCode(t)?t:''}catch(e){return ''}finally{try{r.reset()}catch(e){}}
 }
 async function leesCode(blob){
-  try{const d=await detector();if(d){const r=await d.detect(await createImageBitmap(blob));if(r[0])return r[0].rawValue}}catch(e){}
-  try{if(window.ZXing){const url=URL.createObjectURL(blob);try{const r=await zxLezer().decodeFromImageUrl(url);if(r)return r.getText()}finally{URL.revokeObjectURL(url)}}}catch(e){}
+  let bm;try{bm=await createImageBitmap(blob)}catch(e){return ''}
+  try{const d=await detector();if(d){const r=await d.detect(bm);const g=r.find(x=>goedeCode(x.rawValue));if(g)return g.rawValue}}catch(e){}
+  if(!zxReader())return '';
+  const W=bm.width,H=bm.height;
+  /* Probeer het hele beeld en uitsneden rond het midden, op een paar groottes, ook gedraaid */
+  const stukken=[[0,0,W,H],[W*.1,H*.25,W*.8,H*.5],[W*.2,H*.3,W*.6,H*.4],[W*.3,H*.38,W*.4,H*.24],[W*.05,H*.1,W*.9,H*.8]];
+  for(const draai of [false,true])for(const [sx,sy,sw,sh] of stukken)for(const breed of [1200,Math.min(sw,2600),800]){
+    const t=zxUit(bm,sx,sy,sw,sh,Math.min(breed,sw*2),draai);if(t)return t;
+    await new Promise(r=>setTimeout(r,0));
+  }
   return '';
 }
 /* Live camera */
-let cam={stream:null,timer:0,zx:null};
+let cam={stream:null,timer:0};
 function stopCamera(){
   clearTimeout(cam.timer);
-  if(cam.zx){try{cam.zx.reset()}catch(e){}}
   if(cam.stream)cam.stream.getTracks().forEach(t=>t.stop());
   const v=$('scanVideo');v.srcObject=null;$('camVak').hidden=true;$('bCamera').hidden=false;
-  cam={stream:null,timer:0,zx:null};
+  cam={stream:null,timer:0};
 }
 function gevonden(c){
   stopCamera();
@@ -588,24 +627,31 @@ async function startCamera(){
   losLaten();const st=$('sScan');$('uitslag').hidden=true;$('scanImg').hidden=true;
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){st.textContent='De camera is hier niet te gebruiken. Maak een foto van de streepjescode of typ de cijfers over.';return}
   const v=$('scanVideo');$('camVak').hidden=false;$('bCamera').hidden=true;
-  st.textContent='Richt de camera op de streepjescode en houd de telefoon stil.';
-  const vid={facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}};
+  st.textContent='Camera starten…';
   try{
+    cam.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
+    const tr=cam.stream.getVideoTracks()[0];
+    try{await tr.applyConstraints({advanced:[{focusMode:'continuous'}]})}catch(e){}
+    v.srcObject=cam.stream;await v.play();
     const d=await detector();
-    if(d){
-      cam.stream=await navigator.mediaDevices.getUserMedia({video:vid,audio:false});
-      v.srcObject=cam.stream;await v.play();
-      const ronde=async()=>{
-        if(!cam.stream)return;
-        try{if(v.readyState>=2){const r=await d.detect(v);if(r[0]&&/^\d{8,14}$/.test(r[0].rawValue)){gevonden(r[0].rawValue);return}}}catch(e){}
-        cam.timer=setTimeout(ronde,200);
-      };
-      ronde();
-    }else if(window.ZXing){
-      cam.zx=zxLezer();
-      await cam.zx.decodeFromConstraints({video:vid,audio:false},v,(r)=>{if(r&&cam.zx){const c=r.getText();if(/^\d{8,14}$/.test(c))gevonden(c)}});
-      cam.stream=v.srcObject;
-    }else{stopCamera();st.textContent='Streepjescodes lezen werkt nog niet. Probeer het zo opnieuw of typ de cijfers over.'}
+    if(!d&&!zxReader()){stopCamera();st.textContent='Streepjescodes lezen werkt nog niet. Probeer het zo opnieuw of typ de cijfers over.';return}
+    st.textContent='Houd de streepjescode in het kader, op zo’n 15 centimeter afstand.';
+    let n=0;
+    const ronde=async()=>{
+      if(!cam.stream)return;
+      if(v.readyState>=2&&v.videoWidth){
+        let c='';
+        if(d){try{const r=await d.detect(v);const g=r.find(x=>goedeCode(x.rawValue));if(g)c=g.rawValue}catch(e){}}
+        else{
+          const W=v.videoWidth,H=v.videoHeight;
+          /* Het kader in beeld, en om de beurt een wat ruimere uitsnede */
+          c=(n++%2)?zxUit(v,W*.05,H*.2,W*.9,H*.6,1000,false):zxUit(v,W*.12,H*.3,W*.76,H*.4,900,false);
+        }
+        if(c){gevonden(c);return}
+      }
+      cam.timer=setTimeout(ronde,d?150:120);
+    };
+    ronde();
   }catch(err){
     stopCamera();
     st.textContent=err&&err.name==='NotAllowedError'?'Je hebt de camera niet toegestaan. Sta de camera toe in de instellingen van je browser, of maak een foto van de streepjescode.':'De camera kon niet worden gestart. Maak een foto van de streepjescode of typ de cijfers over.';
@@ -616,9 +662,9 @@ $('bCamStop').onclick=()=>{stopCamera();$('sScan').textContent=''};
 $('fScan').onchange=async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;losLaten();stopCamera();
   const st=$('sScan');$('uitslag').hidden=true;
-  const blob=await verklein(f,2000);toonFoto($('scanImg'),blob);
+  toonFoto($('scanImg'),await verklein(f,1200));
   st.textContent='Streepjescode lezen…';
-  const c=await leesCode(blob);
+  const c=await leesCode(f);
   if(!c){st.textContent='De streepjescode was niet te lezen. Probeer een scherpere foto, of typ de cijfers hierboven over.';return}
   $('code').value=c;zoekProduct(c);
 };

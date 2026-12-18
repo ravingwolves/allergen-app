@@ -672,7 +672,7 @@ $('bCode').onclick=()=>{losLaten();stopCamera();const c=$('code').value.replace(
 $('code').onkeydown=e=>{if(e.key==='Enter')$('bCode').click()};
 
 /* ---------- Open Food Facts (live) ---------- */
-const OFF_VELDEN='code,product_name,product_name_nl,product_name_de,brands,quantity,ingredients_text,ingredients_text_nl,ingredients_text_de,ingredients_text_en,traces_tags,allergens_tags,last_modified_t';
+const OFF_VELDEN='countries_tags,code,product_name,product_name_nl,product_name_de,brands,quantity,ingredients_text,ingredients_text_nl,ingredients_text_de,ingredients_text_en,traces_tags,allergens_tags,last_modified_t';
 const TR={'milk':'melk','soybeans':'soja','nuts':'noten','peanuts':'pinda','gluten':'gluten','eggs':'ei','fish':'vis','crustaceans':'schaaldieren','molluscs':'weekdieren','celery':'selderij','mustard':'mosterd','sesame-seeds':'sesam','sesame seeds':'sesam','lupin':'lupine','sulphur-dioxide-and-sulphites':'sulfiet','sulphur dioxide and sulphites':'sulfiet'};
 const tagNL=t=>{const k=String(t).replace(/^[a-z]{2}:/,'').trim();return TR[k.toLowerCase()]||k.replace(/-/g,' ')};
 /* Zet een product van Open Food Facts om naar: [code, naam, merk, ingrediënten, sporen, gewijzigd, hoeveelheid, allergenen, taal] */
@@ -689,9 +689,19 @@ function offTekst(rec){
 }
 function offNaam(rec){return [rec[2],rec[1]].filter(Boolean).join(' ')+(rec[6]?' ('+rec[6]+')':'')}
 const offCache={};
+/* Open Food Facts is soms even druk (503/429): dan nog twee keer proberen */
+async function offFetch(url){
+  let r;
+  for(let i=0;i<3;i++){
+    try{r=await fetch(url)}catch(e){if(i===2)throw e;r=null}
+    if(r&&r.status!==429&&r.status<500)return r;
+    await new Promise(ok=>setTimeout(ok,1200*(i+1)));
+  }
+  return r;
+}
 async function offHaal(c){
   if(offCache[c]!==undefined)return offCache[c];
-  const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(c)}.json?fields=${OFF_VELDEN}`);
+  const r=await offFetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(c)}.json?fields=${OFF_VELDEN}`);
   if(r.status===404){offCache[c]=null;return null}
   if(!r.ok)throw new Error('off '+r.status);
   const d=await r.json();
@@ -720,10 +730,13 @@ async function zoekNaam(){
   st.textContent='Zoeken bij Open Food Facts…';$('zLijst').innerHTML='';
   let ps;
   try{
-    const r=await fetch(`https://${zoekLand}.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=40&fields=${OFF_VELDEN}`);
+    const r=await offFetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=100&fields=${OFF_VELDEN}`);
     if(r.status===429)throw new Error('druk');
     if(!r.ok)throw new Error('off');
     ps=(await r.json()).products||[];
+    const LAND={nl:'en:netherlands',de:'en:germany'}[zoekLand];
+    if(LAND)ps=ps.filter(p=>(p.countries_tags||[]).includes(LAND));
+    ps=ps.slice(0,40);
   }catch(e){st.textContent=e.message==='druk'?'Er is net veel gezocht. Wacht een minuut en probeer het opnieuw.':'Zoeken lukt nu niet. Heb je internet? Probeer het zo nog eens, of scan de streepjescode.';return}
   const recs=ps.map(offRec).filter(r=>r[3]);
   if(!recs.length){st.textContent='Niets gevonden met ingrediënten erbij. Probeer een ander woord, of scan de streepjescode.';return}
@@ -751,8 +764,41 @@ async function zoekProduct(c){
   let rec;
   try{rec=await offZoek(c)}catch(e){st.innerHTML=`Opzoeken lukt nu niet. Heb je internet? Probeer het zo nog eens, of maak een foto van het etiket.`;return}
   if(rec&&rec[3]){offToon(rec,st);return}
-  st.innerHTML=rec?`<span class="product">Gevonden: ${esc(offNaam(rec)||'product')}</span><br>Maar de ingrediënten staan er niet bij. Maak een foto van het etiket.`
-    :`Code ${esc(c)} staat niet in Open Food Facts. Maak een foto van het etiket, of typ de ingrediënten over. <a href="${esc(off)}" target="_blank" rel="noopener">Bekijk op Open Food Facts</a>`;
+  if(rec&&(rec[7]||rec[4])){
+    st.innerHTML=`<span class="product">Gevonden: ${esc(offNaam(rec)||'product')}</span><br><span class="small"><b>De ingrediënten staan er niet bij</b>, alleen de allergenen. Maak voor de zekerheid een foto van het etiket.</span>`;
+    const t=(rec[7]?'Allergenen volgens Open Food Facts: '+rec[7]+'.':'')+(rec[4]?'\n\nKan sporen bevatten van: '+rec[4]+'.':'');
+    zetTekst(t.trim(),'off','Alleen de allergenen uit Open Food Facts, de ingrediënten ontbreken. Maak bij twijfel een foto van het etiket.',{code:rec[0],naam:offNaam(rec)});
+    toon($('tekst').value,'off');return;
+  }
+  if(!rec){
+    st.innerHTML=`Code ${esc(c)} staat niet in Open Food Facts.<div class="row"><button id="bNaarFoto">Foto van het etiket maken</button></div><span class="small">Wil je helpen? Met de gratis app van Open Food Facts kun je het product toevoegen, dan vindt iedereen het de volgende keer wel.</span>`;
+    $('bNaarFoto').onclick=naarFoto;return;
+  }
+  st.innerHTML=`<span class="product">Gevonden: ${esc(offNaam(rec)||'product')}</span><br>Maar in Open Food Facts staan nog geen ingrediënten bij dit product. Maak een foto van het ingrediëntenlijstje op de verpakking, dan leest de app het voor je.<div class="row"><button id="bNaarFoto">Foto van het etiket maken</button></div><div id="lijktOp"></div>`;
+  $('bNaarFoto').onclick=naarFoto;
+  lijktOp(rec);
+}
+function naarFoto(){
+  stopCamera();
+  for(const t of document.querySelectorAll('.tile')){const on=t.dataset.p==='pFoto';t.setAttribute('aria-pressed',on);$(t.dataset.p).hidden=!on}
+  $('fFoto').click();
+}
+/* Zoek producten van hetzelfde merk met een bijna gelijke naam die wél ingrediënten hebben */
+async function lijktOp(rec){
+  const vak=$('lijktOp');if(!vak||!rec[1])return;
+  try{
+    const q=[rec[2],rec[1]].filter(Boolean).join(' ').replace(/[\d,.%]+/g,' ').trim();
+    const r=await offFetch(`https://world.openfoodfacts.org/cgi/search.pl?search_terms=${encodeURIComponent(q)}&search_simple=1&action=process&json=1&page_size=20&fields=${OFF_VELDEN}`);
+    if(!r.ok)return;
+    const merk=norm(rec[2]).trim();
+    const recs=((await r.json()).products||[]).map(offRec).filter(x=>x[3]&&x[0]!==rec[0]&&(!merk||norm(x[2]).trim()===merk)).slice(0,3);
+    if(!recs.length||!document.body.contains(vak))return;
+    vak.innerHTML=`<p class="small" style="margin:14px 0 6px">Of kies een product dat erop lijkt. <b>Let op:</b> dit is een ander product, de ingrediënten kunnen anders zijn.</p><ul class="rijen">${recs.map((x,k)=>`<li class="rij"><button class="rijknop" data-k="${k}"><span class="rn">${esc(x[1]||'Onbekend product')}<br><span class="small">${esc(x[2]||'')}${x[6]?' · '+esc(x[6]):''}</span></span></button></li>`).join('')}</ul>`;
+    vak.onclick=e=>{const b=e.target.closest('.rijknop');if(!b)return;const x=recs[+b.dataset.k];
+      $('sScan').innerHTML=`<span class="product">Ingrediënten van: ${esc(offNaam(x))}</span><br><b>Let op: dit is een vergelijkbaar product, niet precies het jouwe.</b> Kijk bij twijfel op de verpakking.`;
+      zetTekst(offTekst(x),'off','Dit zijn de ingrediënten van een vergelijkbaar product. Klopt er iets niet met jouw verpakking? Pas het aan en druk op Controleren.',{code:rec[0],naam:offNaam(rec)});
+      toon($('tekst').value,'off');};
+  }catch(e){}
 }
 
 /* ---------- Mijn lijst ---------- */
